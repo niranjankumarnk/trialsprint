@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TrialSprint</title>
+<style>
+  :root { --pass:#2e9d5b; --fail:#d64545; --unk:#9aa0a6; --pending:#e8eaed; --ink:#1f2328; --muted:#656d76; --line:#d0d7de; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif; color:var(--ink); background:#f6f8fa; padding-bottom:48px; }
+  header { padding:14px 24px; background:#fff; border-bottom:1px solid var(--line); }
+  header h1 { margin:0; font-size:20px; } header p { margin:2px 0 0; color:var(--muted); }
+  main { display:grid; grid-template-columns: 380px 1fr; gap:16px; padding:16px 24px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:8px; padding:14px; }
+  label { font-weight:600; display:block; margin-bottom:4px; }
+  textarea { width:100%; height:300px; font:13px/1.4 ui-monospace,Menlo,monospace; padding:8px; border:1px solid var(--line); border-radius:6px; resize:vertical; }
+  input[type=text], input[type=number] { width:100%; padding:6px 8px; border:1px solid var(--line); border-radius:6px; margin-bottom:10px; font:inherit; }
+  .row2 { display:grid; grid-template-columns: 1fr 80px; gap:8px; }
+  button { margin-top:10px; width:100%; padding:10px; font:600 15px system-ui; color:#fff; background:#0969da; border:0; border-radius:6px; cursor:pointer; }
+  button:disabled { background:#8c959f; cursor:default; }
+  #statsbar { display:flex; flex-wrap:wrap; gap:18px; align-items:center; margin-bottom:12px; }
+  .stat b { font-size:18px; display:block; } .stat span { color:var(--muted); font-size:12px; }
+  #models { font-size:12px; color:var(--muted); }
+  #models code { background:#eef1f4; padding:1px 5px; border-radius:4px; color:var(--ink); }
+  #status { color:var(--muted); margin-bottom:8px; min-height:20px; }
+  .legend { font-size:12px; color:var(--muted); margin-bottom:8px; }
+  .legend i { display:inline-block; width:10px; height:10px; border-radius:2px; vertical-align:-1px; margin:0 3px 0 10px; }
+  .trial { display:grid; grid-template-columns: 26px 260px 1fr 140px; gap:10px; align-items:center; padding:7px 6px; border-top:1px solid #eef1f4; cursor:pointer; }
+  .trial:hover { background:#f6f8fa; } .trial.sel { background:#ddf4ff; }
+  .rank { color:var(--muted); font-weight:600; text-align:right; }
+  .tname { overflow:hidden; } .tname .id { font-weight:600; } .tname .t { color:var(--muted); font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .squares { display:flex; flex-wrap:wrap; gap:3px; }
+  .sq { width:11px; height:11px; border-radius:2px; background:var(--pending); }
+  .sq.pass { background:var(--pass); } .sq.fail { background:var(--fail); } .sq.unknown { background:var(--unk); }
+  .sq.excl { outline:1px solid #57606a; outline-offset:-1px; }
+  .badge { font-size:12px; text-align:right; } .badge.ne { color:var(--fail); } .badge.pe { color:var(--pass); }
+  #detail h2 { margin:0 0 2px; font-size:16px; } #detail .meta { color:var(--muted); margin-bottom:10px; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { text-align:left; vertical-align:top; padding:6px; border-top:1px solid #eef1f4; }
+  th { color:var(--muted); font-weight:600; }
+  .v { font-weight:700; text-transform:uppercase; font-size:11px; }
+  .v.pass { color:var(--pass); } .v.fail { color:var(--fail); } .v.unknown { color:#57606a; }
+  .q { color:#0969da; } .model { font-size:11px; color:var(--muted); font-family:ui-monospace,Menlo,monospace; }
+  ul.questions { margin:6px 0 0; padding-left:20px; }
+  footer { position:fixed; bottom:0; left:0; right:0; padding:10px; text-align:center; background:#fff8c5; border-top:1px solid #d4a72c; font-weight:600; }
+</style>
+</head>
+<body>
+<header>
+  <h1>TrialSprint</h1>
+  <p>Checks one patient against recruiting clinical trials, criterion by criterion.</p>
+</header>
+<main>
+  <section class="card">
+    <label for="patient">Patient summary (invented)</label>
+    <textarea id="patient">Invented demo patient (not a real person).
+Age: 62. Sex: female.
+Diagnosis: non-small cell lung cancer, adenocarcinoma histology, stage IV (metastases to bone and contralateral lung). Diagnosed March 2025.
+Biomarkers: EGFR negative, ALK negative, ROS1 negative, KRAS G12C positive, PD-L1 TPS 60%.
+Prior treatments: carboplatin + pemetrexed + pembrolizumab x 4 cycles, then pemetrexed + pembrolizumab maintenance; radiographic progression in October 2026. No prior KRAS inhibitor. No prior surgery for lung cancer.
+Measurable disease per RECIST 1.1: yes (right lower lobe mass 3.1 cm).
+Brain MRI (November 2026): no brain metastases.
+Key labs (December 2026): ANC 2.4 x10^9/L, hemoglobin 11.3 g/dL, platelets 215 x10^9/L, creatinine 0.9 mg/dL (CrCl ~72 mL/min), total bilirubin 0.6 mg/dL, AST 28 U/L, ALT 31 U/L.
+ECOG performance status: 1.
+Other: former smoker (30 pack-years, quit 2015), controlled hypertension, not pregnant (postmenopausal).
+City: Boston, Massachusetts, USA.</textarea>
+    <label for="condition" style="margin-top:10px">Condition</label>
+    <div class="row2">
+      <input type="text" id="condition" value="non-small cell lung cancer">
+      <input type="number" id="ntrials" value="25" min="1" max="100" title="Number of trials">
+    </div>
+    <button id="run">Run</button>
+  </section>
+
+  <section>
+    <div class="card" style="margin-bottom:16px">
+      <div id="statsbar">
+        <div class="stat"><b id="s-trials">0</b><span>trials checked</span></div>
+        <div class="stat"><b id="s-crit">0</b><span>criteria checked</span></div>
+        <div class="stat"><b id="s-secs">0.0</b><span>total seconds</span></div>
+        <div class="stat"><b id="s-calls">0</b><span>model calls</span></div>
+        <div id="models"></div>
+      </div>
+      <div id="status">Press Run to start.</div>
+      <div class="legend">
+        <i style="background:var(--pass)"></i>pass <i style="background:var(--fail)"></i>fail
+        <i style="background:var(--unk)"></i>unknown <i style="background:var(--pending)"></i>pending
+        <i style="background:#fff;outline:1px solid #57606a"></i>exclusion criterion
+      </div>
+      <div id="grid"></div>
+    </div>
+    <div class="card" id="detail"><span style="color:var(--muted)">Click a trial to see every criterion.</span></div>
+  </section>
+</main>
+<footer>Screening aid only. Not medical advice. Demo uses invented patient data.</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+let trials = [], selected = null;
+
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+function renderStats(s) {
+  if (!s) return;
+  $("s-crit").textContent = s.criteria_checked;
+  $("s-secs").textContent = s.elapsed_s.toFixed(1);
+  $("s-calls").textContent = s.calls;
+  $("models").innerHTML = Object.entries(s.calls_per_model)
+    .map(([m, n]) => `<code>${esc(m)}</code> ${n}`).join(" &nbsp; ");
+}
+
+function renderGrid() {
+  $("grid").innerHTML = trials.map((t, i) => {
+    const sq = (t.criteria || []).map((c, ci) => {
+      const r = t.results[ci];
+      return `<span class="sq ${r ? r.verdict : ""} ${c.type === "exclusion" ? "excl" : ""}" title="${esc(c.type)}: ${esc(c.text.slice(0,140))}"></span>`;
+    }).join("");
+    let badge = t.criteria ? "screening..." : "splitting criteria...";
+    let cls = "";
+    if (t.error) badge = esc(t.error);
+    if (t.score) {
+      cls = t.score.status === "not eligible" ? "ne" : "pe";
+      badge = t.score.status === "not eligible" ? `not eligible (${t.score.fail} fail)`
+            : `${Math.round(t.score.pass_share*100)}% pass, ${t.score.unknown} unknown`;
+    }
+    return `<div class="trial ${selected === i ? "sel" : ""}" data-i="${i}">
+      <div class="rank">${t.rank ?? ""}</div>
+      <div class="tname"><div class="id">${esc(t.nct_id)} <span style="font-weight:400;color:var(--muted)">${esc(t.phase)}</span></div><div class="t" title="${esc(t.title)}">${esc(t.title)}</div></div>
+      <div class="squares">${sq}</div>
+      <div class="badge ${cls}">${badge}</div></div>`;
+  }).join("");
+  document.querySelectorAll(".trial").forEach(el => el.onclick = () => {
+    selected = +el.dataset.i; renderGrid(); renderDetail();
+    $("detail").scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+}
+
+function renderDetail() {
+  const t = trials[selected];
+  if (!t) return;
+  const rows = (t.criteria || []).map((c, ci) => {
+    const r = t.results[ci];
+    return `<tr><td>${ci+1}</td><td>${esc(c.type)}</td><td>${esc(c.text)}</td>
+      <td>${r ? `<span class="v ${r.verdict}">${r.verdict}</span>${r.not_applicable ? '<div class="model">not applicable</div>' : ""}` : "..."}</td>
+      <td>${r ? esc(r.reason) + (r.question ? `<div class="q">Ask: ${esc(r.question)}</div>` : "") : ""}</td>
+      <td class="model">${r ? esc(r.model) : ""}</td></tr>`;
+  }).join("");
+  const qs = Object.values(t.results).filter(r => r.verdict === "unknown" && r.question);
+  $("detail").innerHTML = `<h2>${esc(t.title)}</h2>
+    <div class="meta"><a href="${esc(t.url)}" target="_blank" rel="noopener">${esc(t.nct_id)}</a> · ${esc(t.phase)}
+      ${t.score ? ` · <b>${esc(t.score.status)}</b> · ${t.score.pass} pass / ${t.score.fail} fail / ${t.score.unknown} unknown` : ""}</div>
+    ${qs.length ? `<b>Questions for the unknowns (${qs.length})</b><ul class="questions">${qs.map(r => `<li>${esc(r.question)}</li>`).join("")}</ul><br>` : ""}
+    <table><tr><th>#</th><th>Type</th><th>Criterion</th><th>Verdict</th><th>Reason</th><th>Model</th></tr>${rows}</table>`;
+}
+
+let pending = false;
+function schedule() {  // batch redraws to one per animation frame
+  if (pending) return;
+  pending = true;
+  requestAnimationFrame(() => { pending = false; renderGrid(); if (selected !== null) renderDetail(); });
+}
+
+function handle(event, d) {
+  if (d.stats) renderStats(d.stats);
+  switch (event) {
+    case "status": $("status").textContent = d.message; break;
+    case "error": $("status").textContent = "Error: " + d.message; break;
+    case "trials":
+      trials = d.trials.map(t => ({ ...t, results: {} }));
+      $("status").textContent = `Screening ${trials.length} recruiting trials${d.cached ? " (registry data from cache)" : ""}...`;
+      renderGrid(); break;
+    case "criteria": trials[d.trial].criteria = d.criteria; renderGrid(); break;
+    case "trial_error": trials[d.trial].error = d.error; break;
+    case "criterion": trials[d.trial].results[d.index] = d; schedule(); return;
+    case "trial_done":
+      trials[d.trial].score = d.score;
+      $("s-trials").textContent = trials.filter(t => t.score).length;
+      renderGrid(); break;
+    case "done": {
+      const byId = Object.fromEntries(trials.map(t => [t.nct_id, t]));
+      const order = d.ranking.map(s => { byId[s.nct_id].rank = s.rank; return byId[s.nct_id]; });
+      const selId = trials[selected]?.nct_id;
+      trials = order; selected = selId ? trials.findIndex(t => t.nct_id === selId) : null;
+      const pe = d.ranking.filter(s => s.status === "possibly eligible").length;
+      $("status").textContent = `Done. ${pe} possibly eligible, ${d.ranking.length - pe} not eligible. Ranked by share of passes.`;
+      renderGrid(); break;
+    }
+  }
+  if (selected !== null && (d.trial === selected || event === "done")) renderDetail();
+}
+
+$("run").onclick = async () => {
+  $("run").disabled = true; trials = []; selected = null; renderGrid();
+  $("detail").innerHTML = '<span style="color:var(--muted)">Click a trial to see every criterion.</span>';
+  ["s-trials","s-crit","s-calls"].forEach(id => $(id).textContent = "0"); $("models").innerHTML = "";
+  try {
+    const resp = await fetch("/run", { method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({ patient: $("patient").value, condition: $("condition").value, max_trials: +$("ntrials").value }) });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}: ${await resp.text()}`);
+    const reader = resp.body.getReader(), dec = new TextDecoder();
+    let buf = "";
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let k;
+      while ((k = buf.indexOf("\n\n")) >= 0) {
+        const block = buf.slice(0, k); buf = buf.slice(k + 2);
+        let ev = "message", data = "";
+        for (const line of block.split("\n")) {
+          if (line.startsWith("event: ")) ev = line.slice(7);
+          else if (line.startsWith("data: ")) data += line.slice(6);
+        }
+        if (data) handle(ev, JSON.parse(data));
+      }
+    }
+  } catch (e) { $("status").textContent = "Error: " + e.message; }
+  $("run").disabled = false;
+};
+</script>
+</body>
+</html>
