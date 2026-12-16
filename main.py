@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import time
 import uuid
 from collections import OrderedDict
@@ -22,11 +23,12 @@ from pydantic import BaseModel, Field
 
 import llm
 from criteria import split_criteria
-from matcher import match_criterion
+from matcher import match_criterion, second_pass_report
 from questions import group_questions
 from scoring import rank, score_trial
 from trials import fetch_trials
 
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
 STATIC = Path(__file__).resolve().parent / "static"
 TOP_QUESTIONS = 5
 MAX_RUNS_KEPT = 5
@@ -51,6 +53,9 @@ class RunState:
     def score(self, ti: int) -> dict:
         rows = [{"criterion": c, **r} for c, r in zip(self.criteria[ti], self.results[ti]) if r]
         return score_trial(self.trials[ti], rows)
+
+    def all_results(self) -> list[dict | None]:
+        return [r for rs in self.results for r in rs]
 
     def ranking(self) -> list[dict]:
         return rank([self.score(i) for i in range(len(self.trials))])
@@ -102,7 +107,8 @@ async def stream(state: RunState, work):
         llm.GLOBAL_STATS.total_time += took
         started = time.perf_counter()  # payload() reads this; avoid counting `took` twice
         if state.trials:
-            yield sse("done", {"ranking": state.ranking(), "stats": payload()})
+            yield sse("done", {"ranking": state.ranking(), "stats": payload(),
+                               "second_pass": second_pass_report(state.all_results())})
     finally:
         task.cancel()  # client disconnected: stop outstanding work
         try:
@@ -232,6 +238,12 @@ async def answer(req: AnswerRequest):
 
     return StreamingResponse(stream(state, work), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+@app.get("/second-pass")
+async def second_pass(run_id: str):
+    """How often the second pass changed a verdict in a run, and which models served it."""
+    return second_pass_report(get_run(run_id).all_results())
 
 
 @app.get("/stats")

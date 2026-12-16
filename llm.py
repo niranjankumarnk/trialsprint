@@ -181,12 +181,16 @@ def parse_json(text: str) -> dict:
 
 
 async def chat_json(
-    messages: list[dict], max_tokens: int = 1024, attempts: int = 2, reasoning_effort: str | None = None
+    messages: list[dict],
+    max_tokens: int = 1024,
+    attempts: int = 2,
+    reasoning_effort: str | None = None,
+    timeout: float | None = None,
 ) -> tuple[dict, str]:
     """Chat call that must return a JSON object. Re-asks once on invalid or empty JSON."""
     last_exc: Exception | None = None
     for _ in range(attempts):
-        text, model = await chat(messages, max_tokens=max_tokens, reasoning_effort=reasoning_effort)
+        text, model = await chat(messages, max_tokens=max_tokens, reasoning_effort=reasoning_effort, timeout=timeout)
         try:
             data = parse_json(text)
             if isinstance(data, dict):
