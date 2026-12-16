@@ -40,6 +40,14 @@
   .sq.flash { box-shadow:0 0 0 2px #0969da; }
   .badge { font-size:12px; text-align:right; } .badge.ne { color:var(--fail); } .badge.pe { color:var(--pass); }
   .badge.strong { color:var(--pass); font-weight:700; } .badge.need { color:#9a6700; }
+  header .lead { max-width:980px; }
+  .examples { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-bottom:10px; font-size:13px; color:var(--muted); }
+  .examples .ex { padding:4px 8px; font:500 12px system-ui; color:var(--ink); background:#f6f8fa; border:1px solid var(--line); border-radius:14px; }
+  .examples .ex.sel { background:#ddf4ff; border-color:#54aeff; color:#0550ae; }
+  #run { font-size:16px; padding:12px; }
+  #errorbox { display:none; margin-bottom:12px; padding:10px 12px; border:1px solid #ff8182; background:#ffebe9; color:#82071e; border-radius:6px; }
+  #errorbox b { display:block; margin-bottom:2px; }
+  #errorbox .detail { color:#a40e26; font-size:12px; margin-top:4px; font-family:ui-monospace,Menlo,monospace; }
   #replaybanner { margin:-14px -14px 12px; padding:8px 14px; background:#f3e8ff; color:#5a2d91; border-bottom:1px solid #d8b9ff; border-radius:8px 8px 0 0; font-weight:600; }
   #replaybanner .sub { font-weight:400; color:#6e4aa0; }
   #tierbar { display:none; gap:8px; flex-wrap:wrap; margin-bottom:8px; }
@@ -66,12 +74,18 @@
 <body>
 <header>
   <h1>TrialSprint</h1>
-  <p>Checks one patient against recruiting clinical trials, criterion by criterion.</p>
+  <p class="lead">Pick or paste an invented patient and press Run: TrialSprint checks every eligibility rule of recruiting clinical trials and marks each one <b style="color:var(--pass)">meets it</b>, <b style="color:var(--fail)">rules them out</b> or <b style="color:#57606a">information missing</b>.</p>
 </header>
 <main>
   <div class="left">
     <section class="card">
-      <label for="patient">Patient summary (invented)</label>
+      <div class="examples" role="group" aria-label="Example patients">
+        <span>Example patient:</span>
+        <button type="button" class="ex sel" data-ex="1" title="62-year-old woman, stage IV adenocarcinoma, KRAS G12C, after chemo-immunotherapy">1 · Stage IV, after treatment</button>
+        <button type="button" class="ex" data-ex="2" title="54-year-old man, stage IIIA, EGFR exon 19 deletion, untreated">2 · Stage III, EGFR, untreated</button>
+        <button type="button" class="ex" data-ex="3" title="71-year-old woman, stage IV squamous, PD-L1 &lt;1%, two lines of treatment, treated brain metastases, ECOG 2">3 · Stage IV squamous, 2 prior lines</button>
+      </div>
+      <label for="patient">Patient summary (invented; edit freely)</label>
       <textarea id="patient">Invented demo patient (not a real person).
 Age: 62. Sex: female.
 Diagnosis: non-small cell lung cancer, adenocarcinoma histology, stage IV (metastases to bone and contralateral lung). Diagnosed March 2025.
@@ -94,7 +108,7 @@ City: Boston, Massachusetts, USA.</textarea>
           <option value="single">Single call per criterion</option>
         </select>
       </div>
-      <button id="run">Run</button>
+      <button id="run">Run screening</button>
       <details id="replaybox" style="margin-top:10px">
         <summary style="cursor:pointer; color:var(--muted)">Replay a saved run (no model calls)</summary>
         <div style="display:flex; flex-direction:column; gap:6px; margin-top:6px">
@@ -128,6 +142,7 @@ City: Boston, Massachusetts, USA.</textarea>
         <div class="stat"><b id="s-calls">0</b><span>model calls</span></div>
         <div id="models"></div>
       </div>
+      <div id="errorbox" role="alert"></div>
       <div id="tierbar"></div>
       <div id="status">Press Run to start.</div>
       <div class="legend">
@@ -230,7 +245,7 @@ function handle(event, d) {
   switch (event) {
     case "status": $("status").textContent = d.message; break;
     case "replay": showReplay(d); break;
-    case "error": $("status").textContent = "Error: " + d.message; break;
+    case "error": showError(d.code, d.message); $("status").textContent = "The run stopped. See the message above."; break;
     case "trials":
       runId = d.run_id;
       trials = d.trials.map(t => ({ ...t, results: {} }));
@@ -280,7 +295,11 @@ function handle(event, d) {
 
 async function streamSSE(url, body) {
   const resp = await fetch(url, { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body) });
-  if (!resp.ok) throw new Error(`HTTP ${resp.status}: ${await resp.text()}`);
+  if (!resp.ok) {
+    let detail = await resp.text();
+    try { const j = JSON.parse(detail); detail = typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail); } catch (_) {}
+    const err = new Error(detail); err.status = resp.status; throw err;
+  }
   const reader = resp.body.getReader(), dec = new TextDecoder();
   let buf = "";
   for (;;) {
@@ -340,7 +359,7 @@ async function loadQuestions() {
       }
       setBusy(true);
       try { await streamSSE("/answer", { run_id: runId, question_id: f.dataset.id, answer: f.querySelector("input").value }); }
-      catch (err) { $("status").textContent = "Error: " + err.message; }
+      catch (err) { showFetchError(err); }
       setBusy(false);
       loadQuestions();
     });
@@ -370,6 +389,7 @@ function clearReplay() {
 
 function resetView() {
   clearReplay();
+  clearError();
   trials = []; order = []; selected = null; runId = null; prefilterMsg = ""; renderGrid();
   $("tierbar").style.display = "none";
   $("tqlist").innerHTML = "";
@@ -382,7 +402,7 @@ $("run").onclick = async () => {
   try {
     await streamSSE("/run", { patient: $("patient").value, condition: $("condition").value,
                               max_trials: +$("ntrials").value, mode: $("mode").value });
-  } catch (e) { $("status").textContent = "Error: " + e.message; }
+  } catch (e) { showFetchError(e); }
   setBusy(false);
   loadQuestions();
 };
@@ -401,12 +421,50 @@ $("replay").onclick = async () => {
   if (!name || busy) return;
   setBusy(true); resetView();
   try { await streamSSE("/replay", { name, speed: +$("speed").value }); }
-  catch (e) { $("status").textContent = "Error: " + e.message; }
+  catch (e) { showFetchError(e); }
   setBusy(false);
   // Merging questions calls the model, so after a replay it only runs on request.
   $("tqlist").innerHTML = '<button id="loadq" style="width:100%">Find top questions (uses the model)</button>';
   $("loadq").onclick = loadQuestions;
 };
+
+
+// ---------------------------------------------------------------- examples & errors
+const EXAMPLES = { 1: $("patient").value, 2: "Invented demo patient (not a real person).\nAge: 54. Sex: male.\nDiagnosis: non-small cell lung cancer, adenocarcinoma histology, stage IIIA (T2b N2 M0), diagnosed November 2026. Considered resectable by the thoracic surgery team.\nBiomarkers: EGFR exon 19 deletion positive, ALK negative, ROS1 negative, PD-L1 TPS 5%.\nPrior treatments: none (treatment-naive).\nMeasurable disease per RECIST 1.1: yes (left upper lobe mass 4.2 cm).\nBrain MRI (December 2026): no brain metastases.\nKey labs (December 2026): ANC 3.1 x10^9/L, hemoglobin 13.8 g/dL, platelets 260 x10^9/L, creatinine 1.0 mg/dL, total bilirubin 0.5 mg/dL, AST 22 U/L, ALT 25 U/L.\nECOG performance status: 0.\nOther: never smoker, no other medical conditions.\nCity: Chicago, Illinois, USA.", 3: "Invented demo patient (not a real person).\nAge: 71. Sex: female.\nDiagnosis: non-small cell lung cancer, squamous cell histology, stage IVB (metastases to liver and adrenal gland), diagnosed June 2025.\nBiomarkers: EGFR, ALK, ROS1 and KRAS not tested; PD-L1 TPS below 1%.\nPrior treatments: carboplatin + paclitaxel + pembrolizumab x 4 cycles, then pembrolizumab maintenance; progression in September 2026. Then docetaxel x 3 cycles; progression in December 2026.\nMeasurable disease per RECIST 1.1: yes (liver lesion 2.4 cm).\nBrain MRI (October 2026): two small brain metastases treated with stereotactic radiosurgery in October 2026, stable on follow-up MRI; no steroids.\nKey labs (December 2026): ANC 1.6 x10^9/L, hemoglobin 9.8 g/dL, platelets 140 x10^9/L, creatinine 1.3 mg/dL (CrCl ~45 mL/min), total bilirubin 0.9 mg/dL, AST 41 U/L, ALT 38 U/L.\nECOG performance status: 2.\nOther: type 2 diabetes on metformin, former smoker (45 pack-years), postmenopausal.\nCity: Houston, Texas, USA." };
+document.querySelectorAll(".examples .ex").forEach(b => b.onclick = () => {
+  if (busy) return;
+  $("patient").value = EXAMPLES[b.dataset.ex];
+  document.querySelectorAll(".examples .ex").forEach(x => x.classList.toggle("sel", x === b));
+});
+
+const FRIENDLY = {
+  no_api_key: ["The server has no Fireworks API key.", "Add FIREWORKS_API_KEY to the .env file next to main.py, then restart the server."],
+  api_key_rejected: ["Fireworks rejected the API key.", "Check FIREWORKS_API_KEY in .env (it may be mistyped or revoked), then restart the server."],
+  out_of_credits: ["The Fireworks account is out of credits.", "Add credits in the Fireworks dashboard, then run again. Saved runs can still be replayed."],
+  registry: ["Could not load trials from ClinicalTrials.gov.", "Check the internet connection and try again in a minute."],
+  internal: ["Something went wrong on the server.", "Try again. If it keeps happening, the server log has the details."],
+};
+function showError(code, detail) {
+  const [title, hint] = FRIENDLY[code] || FRIENDLY.internal;
+  $("errorbox").style.display = "block";
+  $("errorbox").innerHTML = `<b>${esc(title)}</b>${esc(hint)}${detail ? `<div class="detail">${esc(detail)}</div>` : ""}`;
+}
+function showFetchError(e) {
+  $("status").textContent = "";
+  if (e instanceof TypeError) {  // fetch could not reach the server at all
+    $("errorbox").style.display = "block";
+    $("errorbox").innerHTML = "<b>Could not reach the TrialSprint server.</b>Is it still running? Start it with <code>.venv/bin/uvicorn main:app --port 8000</code> and reload this page.";
+  } else if (e.status === 422) {
+    $("errorbox").style.display = "block";
+    $("errorbox").innerHTML = "<b>The patient summary is too short.</b>Describe the patient in at least a sentence (age, sex, diagnosis and stage, treatments, labs).";
+  } else if (e.status === 404) {
+    $("errorbox").style.display = "block";
+    $("errorbox").innerHTML = `<b>That run is no longer available.</b>The server keeps only the last few runs in memory and forgets them on restart. Run it again or replay a saved run.<div class="detail">${esc(e.message)}</div>`;
+  } else {
+    showError("internal", `HTTP ${e.status ?? "?"}: ${e.message}`);
+  }
+}
+function clearError() { $("errorbox").style.display = "none"; $("errorbox").innerHTML = ""; }
 
 loadSaved();
 </script>

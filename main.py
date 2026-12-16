@@ -79,6 +79,14 @@ def sse(event: str, data: dict) -> str:
     return f"event: {event}\ndata: {json.dumps(data)}\n\n"
 
 
+class RunError(Exception):
+    """An error with a code the page turns into a readable message."""
+
+    def __init__(self, code: str, message: str):
+        super().__init__(message)
+        self.code = code
+
+
 class Recorder:
     """Keeps every event of a run with its time offset, so the run can be saved
     to runs/ and replayed by the page without model calls. Stats are kept only
@@ -127,6 +135,7 @@ async def stream(state: RunState, work, recorder: Recorder | None = None):
     q: asyncio.Queue = asyncio.Queue()
     started = time.perf_counter()
     run_start = started
+    llm.fatal_error = None  # a fixed .env takes effect after a server restart; re-check each run
     token = llm.current_run_stats.set(state.stats)  # tasks created below inherit this
 
     def payload() -> dict:
@@ -139,7 +148,8 @@ async def stream(state: RunState, work, recorder: Recorder | None = None):
         try:
             await work(q)
         except Exception as exc:  # noqa: BLE001
-            await q.put(("error", {"message": f"{type(exc).__name__}: {exc}"}))
+            await q.put(("error", {"code": getattr(exc, "code", "internal"),
+                                   "message": f"{type(exc).__name__}: {exc}"}))
         finally:
             await q.put((None, None))
 
@@ -149,6 +159,9 @@ async def stream(state: RunState, work, recorder: Recorder | None = None):
             event, data = await q.get()
             if event is None:
                 break
+            if llm.fatal_error:  # no retry can fix this: stop the run with a clear message
+                yield sse("error", dict(llm.fatal_error))
+                return
             data["stats"] = payload()
             if recorder:
                 recorder.add(event, data, time.perf_counter() - run_start)
@@ -256,7 +269,10 @@ async def run(req: RunRequest):
 
     async def work(q: asyncio.Queue):
         await q.put(("status", {"message": f"Fetching recruiting trials for '{req.condition}'..."}))
-        fetched, cached = await fetch_trials(req.condition, req.max_trials)
+        try:
+            fetched, cached = await fetch_trials(req.condition, req.max_trials)
+        except Exception as exc:  # noqa: BLE001
+            raise RunError("registry", f"Could not load trials from ClinicalTrials.gov ({type(exc).__name__}).") from exc
         trials, dropped, fields = prefilter(fetched, req.patient)
         await q.put(("prefilter", {"fetched": len(fetched), "kept": len(trials), "dropped": dropped,
                                    "patient_age": fields["age"], "patient_sex": fields["sex"]}))
