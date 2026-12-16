@@ -390,6 +390,13 @@ async def replay(req: ReplayRequest):
         RUNS.popitem(last=False)
 
     async def gen():
+        stats = meta.get("stats") or {}
+        yield sse("replay", {
+            "name": path.name, "speed": req.speed, "saved_at": meta.get("saved_at"), "mode": meta.get("mode"),
+            "trials": meta.get("trials"), "criteria_checked": meta.get("criteria_checked"),
+            "total_s": meta.get("total_s"), "first_result_s": meta.get("first_result_s"),
+            "requests": stats.get("requests", stats.get("calls")), "cost_usd": stats.get("cost_usd"),
+        })
         yield sse("status", {"message": f"Replaying saved run from {meta.get('saved_at')} "
                                         f"({meta.get('trials')} trials, {meta.get('mode')} mode) at "
                                         f"{'full' if req.speed == 0 else f'{req.speed:g}x'} speed. No model calls."})
@@ -442,4 +449,5 @@ async def stats():
 
 @app.get("/")
 async def index():
-    return FileResponse(STATIC / "index.html")
+    # no-cache: browsers revalidate, so an updated page is never served stale
+    return FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-cache"})
