@@ -16,16 +16,16 @@ call; other unit mismatches are enforced by the prompt.
 """
 from __future__ import annotations
 
+import asyncio
 import logging
+import os
 import re
 
 import llm
 
 log = logging.getLogger("trialsprint.matcher")
 
-SYSTEM = """You check one clinical trial eligibility criterion against a patient summary.
-
-Decide whether the criterion's condition is TRUE for this patient:
+RULES = """Decide whether the criterion's condition is TRUE for this patient:
 - "met": the summary clearly states facts showing the condition is true.
 - "not_met": the summary clearly states facts showing the condition is false.
 - "unknown": the summary does not contain the information needed.
@@ -48,15 +48,30 @@ Never convert between clinical scales or units.
 Confidence: "high" if the answer follows directly from explicit patient facts
 (or the information is plainly absent). "low" if the criterion is ambiguous,
 needs clinical interpretation, the patient fact is borderline, or you are unsure
-which status applies.
+which status applies."""
 
-Return ONLY a JSON object, no prose:
-{"status": "met" | "not_met" | "unknown" | "not_applicable",
+FIELDS = """"status": "met" | "not_met" | "unknown" | "not_applicable",
  "confidence": "high" | "low",
  "reason": "one sentence citing the patient fact, or what is missing",
- "question": "if unknown: one plain-language question to ask the patient or care team; otherwise empty string"}"""
+ "question": "if unknown: one plain-language question to ask the patient or care team; otherwise empty string\""""
+
+SYSTEM = f"""You check one clinical trial eligibility criterion against a patient summary.
+
+{RULES}
+
+Return ONLY a JSON object, no prose:
+{{{FIELDS}}}"""
+
+BATCH_SYSTEM = f"""You check several clinical trial eligibility criteria against one patient summary.
+The criteria are numbered. Judge each one independently with these rules.
+
+{RULES}
+
+Return ONLY a JSON object, no prose, with exactly one entry per criterion id:
+{{"results": [{{"id": 1, {FIELDS}}}, ...]}}"""
 
 SECOND_PASS_EFFORT = "high"
+BATCH_SIZE = int(os.getenv("TRIALSPRINT_BATCH", "10"))  # criteria per call; 1 = single-call mode
 
 VERDICTS = {
     ("inclusion", "met"): "pass",
@@ -130,11 +145,23 @@ async def _ask(patient: str, criterion: dict, effort: str | None = None) -> dict
     )
     data, model = await llm.chat_json(
         [{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}],
-        max_tokens=8000 if effort else 1500,
+        # Reasoning tokens count toward max_tokens; 1500 cut off ~4% of replies.
+        max_tokens=8000 if effort else 4000,
         reasoning_effort=effort,
         timeout=150 if effort else None,
     )
+    r = _convert(criterion, data, model)
+    r["via"] = "single"
+    return r
+
+
+def _convert(criterion: dict, data: dict, model: str) -> dict:
+    """Model JSON for one criterion -> result dict. Raises ValueError if unusable."""
+    if not isinstance(data, dict) or "status" not in data:
+        raise ValueError("no status")
     status = str(data.get("status", "")).strip().lower().replace(" ", "_").replace("-", "_")
+    if status not in ("met", "not_met", "unknown", "not_applicable"):
+        raise ValueError(f"bad status {status!r}")
     verdict = VERDICTS.get((criterion["type"], status), "unknown")
     reason = str(data.get("reason", "")).strip() or "No reason given."
     question = str(data.get("question", "") or "").strip() if verdict == "unknown" else ""
@@ -149,10 +176,8 @@ def _summary(r: dict) -> dict:
     return {k: r[k] for k in ("verdict", "confidence", "model", "reason")}
 
 
-async def match_criterion(patient: str, criterion: dict) -> dict:
-    """First pass with default reasoning; low-confidence answers get one second
-    pass with higher reasoning effort. If the passes disagree, the verdict is
-    "unknown" with a question (see combine_passes)."""
+def rule_result(patient: str, criterion: dict) -> dict | None:
+    """Code-level scale/unit guards, applied before any model call."""
     scale = scale_mismatch(patient, criterion["text"])
     if scale:
         return _result(
@@ -170,6 +195,126 @@ async def match_criterion(patient: str, criterion: dict) -> dict:
             "or what are the lab's reference upper limits?",
             "rule:unit-mismatch",
         )
+    return None
+
+
+# ---------------------------------------------------------------- batching
+
+async def _ask_batch(patient: str, crits: list[dict], effort: str | None = None) -> list[dict | None]:
+    """One call judging several criteria. Returns one result per criterion, or
+    None where the reply was missing or malformed for that criterion."""
+    listing = "\n".join(f"{i}. [{c['type']}] {c['text']}" for i, c in enumerate(crits, 1))
+    user = f"PATIENT SUMMARY:\n{patient}\n\nCRITERIA:\n{listing}"
+    try:
+        data, model = await llm.chat_json(
+            [{"role": "system", "content": BATCH_SYSTEM}, {"role": "user", "content": user}],
+            # Reasoning counts toward the limit; 1000 + 450/criterion cut off ~6% of batches.
+            max_tokens=(16000 if effort else 3000 + 1000 * len(crits)),
+            reasoning_effort=effort,
+            timeout=180 if effort else 90,
+            attempts=1,  # a malformed batch goes to the single-call fallback instead
+        )
+    except Exception as exc:  # noqa: BLE001
+        log.warning("batch of %d failed (%s); falling back to single calls", len(crits), type(exc).__name__)
+        return [None] * len(crits)
+
+    items = data.get("results")
+    out: list[dict | None] = [None] * len(crits)
+    if not isinstance(items, list):
+        log.warning("batch of %d had no results list; falling back to single calls", len(crits))
+        return out
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        try:
+            i = int(item.get("id")) - 1
+        except (TypeError, ValueError):
+            continue
+        if 0 <= i < len(crits) and out[i] is None:
+            try:
+                out[i] = _convert(crits[i], item, model)
+                out[i]["via"] = "batch"
+            except ValueError:
+                pass
+    missing = sum(r is None for r in out)
+    if missing:
+        log.warning("batch of %d: %d items missing or malformed; those use single calls", len(crits), missing)
+    return out
+
+
+async def match_batch(patient: str, crits: list[dict]) -> list[dict]:
+    """Batched equivalent of match_criterion for criteria of one trial.
+
+    First pass: one call for all criteria. Second pass: one high-effort call for
+    the low-confidence ones; disagreeing passes become unknown (combine_passes).
+    Any criterion whose batch answer is missing or malformed goes through the
+    single-call path instead (marked via="single-fallback")."""
+    results: list[dict | None] = [rule_result(patient, c) for c in crits]
+    for r in results:
+        if r:
+            r["via"] = "rule"
+    todo = [i for i, r in enumerate(results) if r is None]
+    if not todo:
+        return results  # type: ignore[return-value]
+
+    first = await _ask_batch(patient, [crits[i] for i in todo])
+    fallback = [i for i, r in zip(todo, first) if r is None]
+    ok = [(i, r) for i, r in zip(todo, first) if r is not None]
+    for i, r in ok:
+        r["first_pass"] = _summary(r)
+        results[i] = r
+
+    low = [i for i, r in ok if r["confidence"] == "low"]
+    if low:
+        second = await _ask_batch(patient, [crits[i] for i in low], effort=SECOND_PASS_EFFORT)
+        retry_second = []
+        for i, s in zip(low, second):
+            if s is None:
+                retry_second.append(i)
+            else:
+                results[i] = combine_passes(results[i], s, crits[i])
+                results[i]["via"] = "batch"
+
+        async def single_second(i: int) -> None:
+            try:
+                s = await _ask(patient, crits[i], effort=SECOND_PASS_EFFORT)
+                results[i] = combine_passes(results[i], s, crits[i])
+            except Exception as exc:  # noqa: BLE001
+                results[i]["second_pass"] = {"error": type(exc).__name__}
+            results[i]["via"] = "batch+single-second"
+
+        await asyncio.gather(*(single_second(i) for i in retry_second))
+
+    async def single(i: int) -> None:
+        results[i] = await match_criterion(patient, crits[i])
+        results[i]["via"] = "single-fallback"
+
+    await asyncio.gather(*(single(i) for i in fallback))
+    return results  # type: ignore[return-value]
+
+
+def chunks(indices: list[int], size: int) -> list[list[int]]:
+    """Split into evenly sized chunks of at most `size` (12 -> 6+6, not 10+2)."""
+    if not indices:
+        return []
+    n = -(-len(indices) // max(size, 1))
+    k, m = divmod(len(indices), n)
+    out, start = [], 0
+    for j in range(n):
+        end = start + k + (1 if j < m else 0)
+        out.append(indices[start:end])
+        start = end
+    return out
+
+
+async def match_criterion(patient: str, criterion: dict) -> dict:
+    """First pass with default reasoning; low-confidence answers get one second
+    pass with higher reasoning effort. If the passes disagree, the verdict is
+    "unknown" with a question (see combine_passes)."""
+    rule = rule_result(patient, criterion)
+    if rule:
+        rule["via"] = "rule"
+        return rule
 
     try:
         first = await _ask(patient, criterion)

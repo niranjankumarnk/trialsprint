@@ -7,6 +7,10 @@ the patient in eval/patient.txt. Rows without a label are skipped. The script
 runs the current matcher on every labelled criterion (one model call each, plus
 any second passes), then prints accuracy, a confusion table and every
 disagreement. The app's answers are saved to eval/last_run.json.
+
+    --mode single   one call per criterion
+    --mode batch    10 criteria per call (the app default)
+    --mode both     run both and compare them against your labels
 """
 from __future__ import annotations
 
@@ -21,7 +25,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from matcher import match_criterion  # noqa: E402
+from matcher import chunks, match_batch, match_criterion  # noqa: E402
 
 LABELS = {"pass": "pass", "p": "pass", "fail": "fail", "f": "fail", "unknown": "unknown", "u": "unknown", "?": "unknown"}
 CLASSES = ["pass", "fail", "unknown"]
@@ -42,7 +46,21 @@ def load_rows(path: Path) -> tuple[list[dict], list[str]]:
     return rows, problems
 
 
-async def amain(csv_path: Path) -> None:
+async def run_mode(mode: str, patient: str, rows: list[dict]) -> list[dict]:
+    crits = [{"type": r["type"], "text": r["criterion"]} for r in rows]
+    if mode == "single":
+        return list(await asyncio.gather(*(match_criterion(patient, c) for c in crits)))
+    results: list[dict] = [None] * len(crits)  # type: ignore[list-item]
+
+    async def batch(idx: list[int]) -> None:
+        for i, r in zip(idx, await match_batch(patient, [crits[i] for i in idx])):
+            results[i] = r
+
+    await asyncio.gather(*(batch(g) for g in chunks(list(range(len(crits))), 10)))
+    return results
+
+
+async def amain(csv_path: Path, mode: str) -> None:
     rows, problems = load_rows(csv_path)
     for p in problems:
         print("WARNING", p)
@@ -50,10 +68,18 @@ async def amain(csv_path: Path) -> None:
         print("No labelled rows yet. Fill the my_label column in eval/criteria.csv (pass / fail / unknown).")
         return
     patient = (ROOT / "eval" / "patient.txt").read_text()
-    results = await asyncio.gather(*(
-        match_criterion(patient, {"type": r["type"], "text": r["criterion"]}) for r in rows
-    ))
+    modes = ["single", "batch"] if mode == "both" else [mode]
+    all_out = {}
+    for m in modes:
+        results = await run_mode(m, patient, rows)
+        print(f"\n==================== mode: {m} ====================")
+        all_out[m] = report(rows, results)
+    if len(modes) > 1:
+        print("\nSummary: " + "   ".join(f"{m} {a}/{len(rows)}" for m, (a, _) in all_out.items()))
+    (ROOT / "eval" / "last_run.json").write_text(json.dumps({m: out for m, (_, out) in all_out.items()}, indent=1))
 
+
+def report(rows: list[dict], results: list[dict]) -> tuple[int, list[dict]]:
     agree = sum(r["label"] == a["verdict"] for r, a in zip(rows, results))
     errors = sum(a["model"] == "error" for a in results)
     print(f"\nLabelled rows: {len(rows)}   agreement: {agree}/{len(rows)} = {agree / len(rows):.1%}"
@@ -85,10 +111,12 @@ async def amain(csv_path: Path) -> None:
 
     out = [{"id": r["id"], "nct_id": r["nct_id"], "type": r["type"], "criterion": r["criterion"],
             "my_label": r["label"], **a} for r, a in zip(rows, results)]
-    (ROOT / "eval" / "last_run.json").write_text(json.dumps(out, indent=1))
+    return agree, out
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--csv", type=Path, default=ROOT / "eval" / "criteria.csv")
-    asyncio.run(amain(ap.parse_args().csv))
+    ap.add_argument("--mode", choices=["single", "batch", "both"], default="batch")
+    args = ap.parse_args()
+    asyncio.run(amain(args.csv, args.mode))
