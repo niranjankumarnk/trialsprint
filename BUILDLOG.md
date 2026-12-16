@@ -133,3 +133,61 @@ eligible" are not a like-for-like comparison.
 Saved as `runs/20261216-115057_294trials_batch_566150b4071e.json` (6.4 MB,
 6,367 events; `runs/` is not in git). Replayed in the page at 50x: all 294
 trials and the ranking, 0 model calls.
+
+## 2026-12-16: next round
+
+### 1. CNS rule: a clear fail wins (`2e1cc11`)
+
+The earlier rule returned unknown before any model call, so "stage III
+without LMD" came out unknown for a stage IV patient instead of fail. Now
+criteria naming leptomeningeal disease, meningitis, spinal cord involvement or
+seizures go to the model; afterwards the result is kept if it is fail and
+otherwise becomes unknown with a question (never pass). Test: "stage III
+without LMD" fails (fake model and live model).
+
+Eval after the change (batched): **49/50 (98%)**; pass 15/16, fail 11/11,
+unknown 23/23. Only row 32 (breastfeeding) disagrees. Row 30 agreed this time
+but has no CNS item, so that is run-to-run variation, not this change.
+
+### 2. Result tiers (`3baa44c`)
+
+Proposed and implemented with configurable thresholds: **strong match** = no
+fails, at most 4 unknowns, at least 40% passes; **needs more information** =
+no fails otherwise; **not eligible** = any fail. The never-guess rule leaves
+many unknowns (median possibly-eligible trial: 10 unknowns, about 75% of its
+criteria), so the limit is an absolute count, with a pass-share floor.
+
+Counts on the saved 294-trial run:
+
+| Strong if no fails and | Strong | Needs more info | Not eligible |
+|---|---|---|---|
+| <=3 unknowns, >=50% pass | 5 | 106 | 183 |
+| **<=4 unknowns, >=40% pass (in use)** | **11** | **100** | 183 |
+| <=5 unknowns, >=40% pass | 13 | 98 | 183 |
+
+Awaiting confirmation of the thresholds.
+
+### 3. Replay honesty (`420dd65`)
+
+Replays show a "Replay of a saved run" banner and the original run's total
+time, time to first result and checks per second, not live counters. Pages
+are now served with `Cache-Control: no-cache` (a cached old page hid the new
+UI during testing; copies cached before this change need one hard refresh).
+
+### 4. First screen (`8043c21`)
+
+One-line explanation, three invented example patients, a "Run screening"
+button, and plain-language errors. Tested: summary too short; rejected API key
+(run stops after 1.7 s instead of finishing with every criterion "model
+error"); server unreachable.
+
+### 5. Public demo
+
+Plan proposed (replay by default, passcode for live runs, spend cap); not
+deployed, awaiting approval.
+
+### 6. GitHub
+
+Pushed to a **private** repository: https://github.com/niranjankumarnk/trialsprint.
+History checked for secrets first: `.env`, `cache/` and `runs/` were never
+tracked.

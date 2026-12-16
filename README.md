@@ -25,20 +25,35 @@ cp .env.example .env             # then put your Fireworks key in .env
 .venv/bin/uvicorn main:app --port 8000
 ```
 
-Open http://localhost:8000 and press **Run**. The default run screens the
-pre-filled invented patient against 50 recruiting "non-small cell lung cancer"
-trials (about 35-60 seconds and $0.50, depending on API latency; the first run
-for a new trial count also fetches the registry). The trial count box goes up
-to 500; 300 trials took about 6 minutes single-call at concurrency 40. The
-stats bar shows trials finished, checks per second and seconds elapsed live.
+Open http://localhost:8000, pick one of the three invented example patients
+(or edit the text), and press **Run screening**. The default run screens the
+patient against 50 recruiting "non-small cell lung cancer" trials (about 35-60
+seconds and $0.50, depending on API latency; the first run for a new trial
+count also fetches the registry). The trial count box goes up to 500; 300
+trials took 140 s batched ($2.23). The stats bar shows trials finished, checks
+per second and seconds elapsed live.
+
+Results come in three tiers, strong matches first:
+
+- **Strong match**: no fails, at most 4 unknowns and at least 40% passes
+  (`TRIALSPRINT_STRONG_MAX_UNKNOWN`, `TRIALSPRINT_STRONG_MIN_PASS_SHARE`).
+- **Needs more information**: no fails, but more unknowns or fewer passes.
+- **Not eligible**: at least one fail.
+
+If a run cannot work (missing, rejected or out-of-credit API key, registry
+unreachable, server down, summary too short), the page says so in plain words;
+the server stops a run at the first key or credit error.
 
 Batched mode (up to 10 criteria per call) is the default; pick "Single call
 per criterion" in the mode box, or send `"mode": "single"` to the API.
 
 Every run is saved to `runs/` with the timing of each event. Open **Replay a
 saved run** under the Run button to play one back (1x, 10x, 50x or instant)
-with no model calls. After a replay, Top questions loads only when you click
-the button, because merging questions uses the model.
+with no model calls. A replay shows a "Replay of a saved run" banner, and the
+stats bar shows the original run's total time, time to first result and checks
+per second instead of live counters. Replays are re-scored with the current
+tier rules. After a replay, Top questions loads only when you click the
+button, because merging questions uses the model.
 
 After a run, the **Top questions** panel lists the 5 questions that would
 resolve the most unknown criteria in still-possible trials. Type an answer and
@@ -62,8 +77,8 @@ criteria are re-checked, live.
    verdict is `unknown` with a question; the detail view says "passes agreed"
    or "passes disagreed". Both passes (model, verdict, confidence) are kept
    and shown in the detail view.
-6. **Rank**: any fail means "not eligible"; otherwise by share of passes, then
-   fewest unknowns.
+6. **Rank**: strong matches, then needs more information (each by share of
+   passes, then fewest unknowns), then not eligible.
 
 ### Rules the matcher enforces
 
@@ -76,10 +91,11 @@ criteria are re-checked, live.
   before any model call (`matcher.scale_mismatch`, `matcher.uln_mismatch`);
   other units by the prompt.
 - **Brain and CNS**: "no brain metastases" settles criteria about brain,
-  intracranial or CNS metastases in general. Criteria naming leptomeningeal
-  disease, carcinomatous meningitis, spinal cord involvement or seizures stay
-  `unknown` with a question unless the summary mentions that item (enforced in
-  code, `matcher.cns_unsettled`).
+  intracranial or CNS metastases in general. A criterion naming leptomeningeal
+  disease, meningitis, spinal cord involvement or seizures (not mentioned in
+  the summary) can still **fail** on another part, e.g. "stage III without LMD"
+  for a stage IV patient; otherwise it is `unknown` with a question, never
+  pass (enforced in code after the model call, `matcher.cap_cns`).
 - Pass/fail is decided in code from the model's met / not_met judgement, so
   exclusion logic cannot be flipped.
 - Criteria for a cohort the patient is clearly not in pass as "not applicable"
@@ -94,7 +110,7 @@ criteria are re-checked, live.
 | `criteria.py` | Splits eligibility text into criteria (strict JSON, `reasoning_effort="none"`). |
 | `matcher.py` | Per-criterion verdicts, scale/unit guards, confidence and second pass. |
 | `questions.py` | Merges unknown questions that ask for the same fact. |
-| `scoring.py` | Trial status and ranking. |
+| `scoring.py` | Trial status, tiers and ranking. |
 | `main.py` | API (below); keeps the last 5 runs in memory for questions/answers. |
 | `static/index.html` | Single page, no build step. |
 | `scripts/bench.py` | Concurrency benchmark; results in `bench/results.json`. |
@@ -160,11 +176,13 @@ single-call runs; batching consistently gives fewer fails. Use
 
 ## Evaluation
 
-`eval/criteria.csv` holds 40 criteria sampled from 40 different trials (20
-inclusion, 20 exclusion), with a blank `my_label` column. The app's verdicts
-are not in the file, so labels are not anchored on them. Label each row
+`eval/criteria.csv` holds 50 labelled criteria: 40 sampled from 40 different
+trials (20 inclusion, 20 exclusion) and 10 the patient clearly fails, with
+`my_label`, `label_reason` and `label_confidence` columns. The app's verdicts
+are not in the file. A cohort criterion the patient is clearly outside is
+labelled `pass` (the app reports "not applicable" as pass). Labels are
 `pass`, `fail` or `unknown` (or `p` / `f` / `u`) for the patient in
-`eval/patient.txt`, then:
+`eval/patient.txt`. Latest batched result: 49/50. Run:
 
 ```bash
 .venv/bin/python scripts/eval.py
