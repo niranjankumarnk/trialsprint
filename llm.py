@@ -90,11 +90,25 @@ _client: AsyncOpenAI | None = None
 _sem = asyncio.Semaphore(MAX_CONCURRENCY)
 
 
+# Set when a call fails in a way no retry can fix (missing/rejected key, no
+# credits). main.py stops the run and shows a clear message instead of
+# reporting every criterion as "unknown (model error)".
+fatal_error: dict | None = None
+
+
+def _fatal(code: str, message: str) -> None:
+    global fatal_error
+    if fatal_error is None:
+        fatal_error = {"code": code, "message": message}
+        log.error("fatal model error (%s): %s", code, message)
+
+
 def client() -> AsyncOpenAI:
     global _client
     if _client is None:
         key = os.getenv("FIREWORKS_API_KEY")
         if not key:
+            _fatal("no_api_key", "FIREWORKS_API_KEY is not set on the server (see .env.example).")
             raise RuntimeError("FIREWORKS_API_KEY is not set (see .env.example)")
         # We do our own retries so backoff is visible and consistent.
         _client = AsyncOpenAI(base_url=BASE_URL, api_key=key, max_retries=0, timeout=DEFAULT_TIMEOUT)
@@ -157,6 +171,10 @@ async def chat(
             _count(both, "errors")
             raise
         except Exception as exc:  # noqa: BLE001
+            if isinstance(exc, (openai.AuthenticationError, openai.PermissionDeniedError)):
+                _fatal("api_key_rejected", f"Fireworks rejected the API key ({exc.status_code}).")
+            elif isinstance(exc, openai.APIStatusError) and exc.status_code == 402:
+                _fatal("out_of_credits", "Fireworks reports the account is out of credits (402).")
             if isinstance(exc, openai.RateLimitError):
                 _count(both, "rate_limited")
             elif isinstance(exc, openai.APITimeoutError):
