@@ -46,6 +46,8 @@
   .v.pass { color:var(--pass); } .v.fail { color:var(--fail); } .v.unknown { color:#57606a; } .v.skipped { color:#8c959f; }
   .q { color:#0969da; } .model { font-size:11px; color:var(--muted); font-family:ui-monospace,Menlo,monospace; }
   ul.questions { margin:6px 0 0; padding-left:20px; }
+  .passes { margin-top:4px; font-weight:700; font-family:system-ui; font-size:11px; }
+  .passes.agr { color:var(--pass); } .passes.dis { color:#bf8700; }
   #topq h3 { margin:0 0 4px; font-size:15px; } #topq .sub { color:var(--muted); font-size:12px; margin-bottom:8px; }
   .tq { border-top:1px solid #eef1f4; padding:8px 0; }
   .tq .count { display:inline-block; min-width:28px; text-align:center; font-weight:700; background:#ddf4ff; color:#0969da; border-radius:10px; padding:0 6px; margin-right:6px; }
@@ -159,7 +161,10 @@ function modelCell(r) {
   if (!f) return esc(r.model);  // rule-based or error
   let html = `<div>1st: ${esc(f.model)}<br><span class="v ${f.verdict}">${f.verdict}</span> · ${esc(f.confidence)} conf.</div>`;
   if (s && s.error) html += `<div style="margin-top:4px">2nd: failed (${esc(s.error)})</div>`;
-  else if (s) html += `<div style="margin-top:4px" title="${esc(f.reason)}">2nd (high effort): ${esc(s.model)}<br><span class="v ${s.verdict}">${s.verdict}</span>${r.changed ? ' <b style="color:#bf8700">changed</b>' : " same"}</div>`;
+  else if (s) html += `<div style="margin-top:4px" title="${esc(s.reason)}">2nd (high effort): ${esc(s.model)}<br><span class="v ${s.verdict}">${s.verdict}</span></div>`
+    + (r.passes === "disagreed"
+        ? '<div class="passes dis">passes disagreed → unknown</div>'
+        : '<div class="passes agr">passes agreed</div>');
   return html;
 }
 
@@ -223,7 +228,7 @@ function handle(event, d) {
       const pe = d.ranking.filter(s => s.status === "possibly eligible").length;
       const sp = d.second_pass;
       $("status").textContent = `${prefilterMsg} Done. ${pe} possibly eligible, ${d.ranking.length - pe} not eligible. Ranked by share of passes.`
-        + (sp ? ` Second pass: ${sp.second_pass_runs} low-confidence criteria re-checked, ${sp.changed} changed.` : "");
+        + (sp ? ` Second pass: ${sp.second_pass_runs} low-confidence criteria re-checked, ${sp.disagreed_set_to_unknown} disagreed (set to unknown).` : "");
       setTimeout(() => { trials.forEach(t => delete t.flash); schedule(); }, 2500);
       renderGrid(); break;
     }

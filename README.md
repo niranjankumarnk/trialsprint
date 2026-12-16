@@ -45,7 +45,9 @@ criteria are re-checked, live.
 4. **Match** each criterion, **exclusions first**: if any exclusion fails, the
    trial is not eligible and its inclusion criteria are skipped (no calls).
 5. **Second pass**: criteria the model answers with low confidence are
-   re-checked once with `reasoning_effort="high"`; that verdict is final. Both
+   re-checked once with `reasoning_effort="high"`. If the passes disagree, the
+   verdict is `unknown` with a question; the detail view says "passes agreed"
+   or "passes disagreed". Both
    passes (model, verdict, confidence) are kept and shown in the detail view.
 6. **Rank**: any fail means "not eligible"; otherwise by share of passes, then
    fewest unknowns.
@@ -142,5 +144,5 @@ to fetch fresh trials.
 ## Known limits
 
 - The model decides; it can be wrong. Every verdict shows its reason and the model(s) that answered.
-- The second pass with higher reasoning effort is more willing to read "not mentioned" as "not present"; see the second-pass report.
+- Second pass: if the two passes disagree, the verdict is "unknown" with a question (the high-effort pass alone was more willing to read "not mentioned" as "not present").
 - Splitting is capped at 60 criteria per trial.
