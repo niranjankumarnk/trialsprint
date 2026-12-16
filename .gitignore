@@ -5,3 +5,4 @@ __pycache__/
 *.pyc
 .DS_Store
 eval/last_run.json
+runs/

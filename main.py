@@ -16,6 +16,7 @@ import uuid
 from collections import OrderedDict
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Literal
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, StreamingResponse
@@ -31,6 +32,8 @@ from trials import fetch_trials, prefilter
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
 STATIC = Path(__file__).resolve().parent / "static"
+RUNS_DIR = Path(__file__).resolve().parent / "runs"  # saved runs for replay
+log = logging.getLogger("trialsprint.main")
 TOP_QUESTIONS = 5
 MAX_RUNS_KEPT = 5
 app = FastAPI(title="TrialSprint")
@@ -50,6 +53,7 @@ class RunState:
     elapsed: float = 0.0
     checked: int = 0
     groups: dict[str, dict] = field(default_factory=dict)
+    batch_size: int = field(default_factory=lambda: matcher.BATCH_SIZE)  # 1 = single-call mode
 
     def score(self, ti: int) -> dict:
         rows = [{"criterion": c, **r} for c, r in zip(self.criteria[ti], self.results[ti]) if r]
@@ -75,10 +79,53 @@ def sse(event: str, data: dict) -> str:
     return f"event: {event}\ndata: {json.dumps(data)}\n\n"
 
 
-async def stream(state: RunState, work):
-    """Run `work(q)` and stream whatever it puts on the queue as SSE, then a ranking."""
+class Recorder:
+    """Keeps every event of a run with its time offset, so the run can be saved
+    to runs/ and replayed by the page without model calls. Stats are kept only
+    every half second (and on trial/run end) to keep the file small."""
+
+    def __init__(self, meta: dict):
+        self.meta = meta
+        self.events: list[dict] = []
+        self.first_result_s: float | None = None
+        self._last_stats = -1.0
+
+    def add(self, event: str, data: dict, t: float) -> None:
+        if event == "criterion" and self.first_result_s is None:
+            self.first_result_s = round(t, 2)
+        rec = {k: v for k, v in data.items() if k != "stats"}
+        if "stats" in data and (t - self._last_stats >= 0.5 or event in ("trial_done", "done")):
+            rec["stats"] = data["stats"]
+            self._last_stats = t
+        self.events.append({"t": round(t, 3), "event": event, "data": rec})
+
+    def save(self, state: RunState, total_s: float) -> Path:
+        ranking = state.ranking()
+        stats = state.stats.to_dict()
+        stats.pop("latencies", None)
+        self.meta.update({
+            "run_id": state.id,
+            "trials": len(state.trials),
+            "criteria_checked": state.checked,
+            "total_s": round(total_s, 1),
+            "first_result_s": self.first_result_s,
+            "possibly_eligible": sum(r["status"] == "possibly eligible" for r in ranking),
+            "stats": stats,
+            "second_pass": second_pass_report(state.all_results()),
+        })
+        RUNS_DIR.mkdir(exist_ok=True)
+        name = f"{time.strftime('%Y%m%d-%H%M%S')}_{len(state.trials)}trials_{self.meta['mode']}_{state.id}.json"
+        path = RUNS_DIR / name
+        path.write_text(json.dumps({"meta": self.meta, "events": self.events}))
+        return path
+
+
+async def stream(state: RunState, work, recorder: Recorder | None = None):
+    """Run `work(q)` and stream whatever it puts on the queue as SSE, then a ranking.
+    With a recorder, every event is kept and the run is saved to runs/ at the end."""
     q: asyncio.Queue = asyncio.Queue()
     started = time.perf_counter()
+    run_start = started
     token = llm.current_run_stats.set(state.stats)  # tasks created below inherit this
 
     def payload() -> dict:
@@ -102,14 +149,23 @@ async def stream(state: RunState, work):
             if event is None:
                 break
             data["stats"] = payload()
+            if recorder:
+                recorder.add(event, data, time.perf_counter() - run_start)
             yield sse(event, data)
         took = time.perf_counter() - started
         state.elapsed += took
         llm.GLOBAL_STATS.total_time += took
         started = time.perf_counter()  # payload() reads this; avoid counting `took` twice
         if state.trials:
-            yield sse("done", {"ranking": state.ranking(), "stats": payload(),
-                               "second_pass": second_pass_report(state.all_results())})
+            done = {"ranking": state.ranking(), "stats": payload(),
+                    "second_pass": second_pass_report(state.all_results())}
+            if recorder:
+                recorder.add("done", done, took)
+                try:
+                    done["saved_as"] = recorder.save(state, took).name
+                except OSError as exc:
+                    log.warning("could not save run: %s", exc)
+            yield sse("done", done)
     finally:
         task.cancel()  # client disconnected: stop outstanding work
         try:
@@ -148,10 +204,10 @@ async def check_items(state: RunState, ti: int, cis: list[int], q: asyncio.Queue
         for ci, r in zip(group, rs):
             await emit(ci, r)
 
-    if matcher.BATCH_SIZE <= 1:
+    if state.batch_size <= 1:
         await asyncio.gather(*(one(ci) for ci in cis))
     else:
-        await asyncio.gather(*(batch(g) for g in chunks(cis, matcher.BATCH_SIZE)))
+        await asyncio.gather(*(batch(g) for g in chunks(cis, state.batch_size)))
 
 
 async def screen_trial(state: RunState, ti: int, q: asyncio.Queue) -> None:
@@ -185,11 +241,13 @@ class RunRequest(BaseModel):
     patient: str = Field(..., min_length=10)
     condition: str = "non-small cell lung cancer"
     max_trials: int = Field(50, ge=1, le=500)
+    mode: Literal["batch", "single"] = "batch"  # batch: up to 10 criteria per call
 
 
 @app.post("/run")
 async def run(req: RunRequest):
-    state = RunState(id=uuid.uuid4().hex[:12], patient=req.patient, condition=req.condition)
+    state = RunState(id=uuid.uuid4().hex[:12], patient=req.patient, condition=req.condition,
+                     batch_size=1 if req.mode == "single" else (matcher.BATCH_SIZE if matcher.BATCH_SIZE > 1 else 10))
     RUNS[state.id] = state
     while len(RUNS) > MAX_RUNS_KEPT:
         RUNS.popitem(last=False)
@@ -211,7 +269,9 @@ async def run(req: RunRequest):
         await asyncio.gather(*(screen_trial(state, i, q) for i in range(len(trials))))
         llm.GLOBAL_STATS.runs += 1
 
-    return StreamingResponse(stream(state, work), media_type="text/event-stream",
+    recorder = Recorder({"condition": req.condition, "max_trials": req.max_trials, "mode": req.mode,
+                         "patient": req.patient, "saved_at": time.strftime("%Y-%m-%d %H:%M:%S")})
+    return StreamingResponse(stream(state, work, recorder), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
@@ -291,6 +351,80 @@ async def answer(req: AnswerRequest):
 async def second_pass(run_id: str):
     """How often the second pass changed a verdict in a run, and which models served it."""
     return second_pass_report(get_run(run_id).all_results())
+
+
+class ReplayRequest(BaseModel):
+    name: str
+    speed: float = Field(10, ge=0, le=1000)  # 1 = original timing, 0 = as fast as possible
+
+
+@app.get("/runs")
+async def saved_runs():
+    """Saved runs (newest first) that /replay can stream without model calls."""
+    out = []
+    for path in sorted(RUNS_DIR.glob("*.json"), reverse=True):
+        try:
+            meta = json.loads(path.read_text())["meta"]
+        except (OSError, ValueError, KeyError):
+            continue
+        out.append({"name": path.name, **{k: meta.get(k) for k in (
+            "saved_at", "condition", "mode", "trials", "criteria_checked", "total_s",
+            "first_result_s", "possibly_eligible")}})
+    return {"runs": out}
+
+
+@app.post("/replay")
+async def replay(req: ReplayRequest):
+    """Stream a saved run with its original event timing (scaled by `speed`).
+    No model calls. The run is rebuilt in memory, so Top questions work after it."""
+    path = RUNS_DIR / Path(req.name).name  # no directory traversal
+    if not path.exists():
+        raise HTTPException(404, f"No saved run named {req.name!r}")
+    saved = json.loads(path.read_text())
+    meta = saved["meta"]
+    state = RunState(id=uuid.uuid4().hex[:12], patient=meta["patient"], condition=meta["condition"])
+    RUNS[state.id] = state
+    while len(RUNS) > MAX_RUNS_KEPT:
+        RUNS.popitem(last=False)
+
+    async def gen():
+        yield sse("status", {"message": f"Replaying saved run from {meta.get('saved_at')} "
+                                        f"({meta.get('trials')} trials, {meta.get('mode')} mode) at "
+                                        f"{'full' if req.speed == 0 else f'{req.speed:g}x'} speed. No model calls."})
+        prev_t, last_stats = 0.0, None
+        for n, ev in enumerate(saved["events"]):
+            if req.speed > 0:
+                delay = (ev["t"] - prev_t) / req.speed
+                if delay > 0.002:
+                    await asyncio.sleep(min(delay, 2.0))
+            elif n % 200 == 0:
+                await asyncio.sleep(0)
+            prev_t = ev["t"]
+            event, data = ev["event"], dict(ev["data"])
+            # Rebuild the run state from the events.
+            if event == "trials":
+                state.trials = data["trials"]
+                state.criteria = [[] for _ in state.trials]
+                state.results = [[] for _ in state.trials]
+                data["run_id"] = state.id
+            elif event == "criteria":
+                state.criteria[data["trial"]] = data["criteria"]
+                state.results[data["trial"]] = [None] * len(data["criteria"])
+            elif event == "criterion":
+                state.results[data["trial"]][data["index"]] = {
+                    k: v for k, v in data.items() if k not in ("trial", "index", "stats")}
+                if data.get("verdict") != "skipped":
+                    state.checked += 1
+            elif event == "done":
+                data["replayed_from"] = path.name
+            if "stats" in data:
+                last_stats = data["stats"]
+            elif last_stats:
+                data["stats"] = last_stats
+            yield sse(event, data)
+
+    return StreamingResponse(gen(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
 @app.get("/stats")
