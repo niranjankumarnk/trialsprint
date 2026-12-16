@@ -1,0 +1,167 @@
+{
+ "condition": "non-small cell lung cancer",
+ "fetched": 300,
+ "dropped_by_age_sex": 6,
+ "screened": 294,
+ "patient_fields": {
+  "age": 62,
+  "sex": "FEMALE"
+ },
+ "steps": [
+  {
+   "concurrency": 20,
+   "seconds": 776.1,
+   "trials": 294,
+   "criteria": 5775,
+   "verdicts": {
+    "pass": 1280,
+    "unknown": 3288,
+    "fail": 307,
+    "skipped": 900
+   },
+   "possibly_eligible": 92,
+   "calls": 5148,
+   "calls_per_second": 6.63,
+   "rate_limited_429": 0,
+   "timeouts": 53,
+   "errors": 0,
+   "avg_latency_s": 2.734,
+   "p95_latency_s": 8.74,
+   "max_latency_s": 52.2,
+   "cost_usd": 3.3536,
+   "calls_per_model": {
+    "deepseek-v4p1-flash-1214-ultrafast": 5021,
+    "kimi-k3p1-pro-ultrafast": 125,
+    "deepseek-v4p1-flash-1214": 2
+   },
+   "second_pass": {
+    "criteria": 5775,
+    "second_pass_runs": 311,
+    "second_pass_errors": 0,
+    "changed": 67,
+    "changed_share": 0.215,
+    "transitions": {
+     "unknown->fail": 4,
+     "unknown->pass": 34,
+     "pass->unknown": 22,
+     "fail->unknown": 4,
+     "fail->pass": 2,
+     "pass->fail": 1
+    },
+    "first_pass_models": {
+     "deepseek-v4p1-flash-1214-ultrafast": 4657,
+     "kimi-k3p1-pro-ultrafast": 125,
+     "deepseek-v4p1-flash-1214": 2
+    },
+    "second_pass_models": {
+     "deepseek-v4p1-flash-1214-ultrafast": 311
+    },
+    "same_model_both_passes": 309
+   }
+  },
+  {
+   "concurrency": 40,
+   "seconds": 360.0,
+   "trials": 294,
+   "criteria": 5775,
+   "verdicts": {
+    "pass": 1280,
+    "unknown": 3314,
+    "fail": 303,
+    "skipped": 878
+   },
+   "possibly_eligible": 95,
+   "calls": 5164,
+   "calls_per_second": 14.34,
+   "rate_limited_429": 1246,
+   "timeouts": 9,
+   "errors": 0,
+   "avg_latency_s": 2.672,
+   "p95_latency_s": 7.48,
+   "max_latency_s": 23.76,
+   "cost_usd": 3.4434,
+   "calls_per_model": {
+    "deepseek-v4p1-flash-1214-ultrafast": 5022,
+    "kimi-k3p1-pro-ultrafast": 142
+   },
+   "second_pass": {
+    "criteria": 5775,
+    "second_pass_runs": 301,
+    "second_pass_errors": 0,
+    "changed": 83,
+    "changed_share": 0.276,
+    "transitions": {
+     "unknown->pass": 37,
+     "unknown->fail": 7,
+     "pass->unknown": 33,
+     "fail->unknown": 5,
+     "pass->fail": 1
+    },
+    "first_pass_models": {
+     "deepseek-v4p1-flash-1214-ultrafast": 4659,
+     "kimi-k3p1-pro-ultrafast": 142
+    },
+    "second_pass_models": {
+     "deepseek-v4p1-flash-1214-ultrafast": 301
+    },
+    "same_model_both_passes": 297
+   }
+  },
+  {
+   "concurrency": 80,
+   "seconds": 384.2,
+   "trials": 294,
+   "criteria": 5775,
+   "verdicts": {
+    "pass": 1265,
+    "unknown": 3308,
+    "fail": 311,
+    "skipped": 891
+   },
+   "possibly_eligible": 92,
+   "calls": 5153,
+   "calls_per_second": 13.41,
+   "rate_limited_429": 143,
+   "timeouts": 83,
+   "errors": 0,
+   "avg_latency_s": 5.154,
+   "p95_latency_s": 15.29,
+   "max_latency_s": 100.68,
+   "cost_usd": 3.23,
+   "calls_per_model": {
+    "deepseek-v4p1-flash-1214-ultrafast": 5027,
+    "kimi-k3p1-pro-ultrafast": 114,
+    "deepseek-v4p1-flash-1214": 9,
+    "glm-5p3": 2,
+    "glm-5p3-flash": 1
+   },
+   "second_pass": {
+    "criteria": 5775,
+    "second_pass_runs": 308,
+    "second_pass_errors": 0,
+    "changed": 76,
+    "changed_share": 0.247,
+    "transitions": {
+     "pass->unknown": 31,
+     "unknown->fail": 3,
+     "unknown->pass": 34,
+     "fail->pass": 3,
+     "pass->fail": 2,
+     "fail->unknown": 3
+    },
+    "first_pass_models": {
+     "deepseek-v4p1-flash-1214-ultrafast": 4662,
+     "kimi-k3p1-pro-ultrafast": 114,
+     "glm-5p3": 2,
+     "deepseek-v4p1-flash-1214": 9
+    },
+    "second_pass_models": {
+     "deepseek-v4p1-flash-1214-ultrafast": 307,
+     "glm-5p3-flash": 1
+    },
+    "same_model_both_passes": 302
+   }
+  }
+ ],
+ "best_concurrency": 40
+}

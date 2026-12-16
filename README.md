@@ -16,6 +16,7 @@ python3 -m venv .venv            # or: uv venv --python 3.12 .venv
 .venv/bin/pip install -r requirements.txt
 cp .env.example .env             # then put your Fireworks key in .env
 .venv/bin/python scripts/smoke_test.py   # one test call; prints reply + model
+.venv/bin/python -m pytest -q tests      # offline tests + a few live model calls
 ```
 
 ## Run
@@ -26,39 +27,102 @@ cp .env.example .env             # then put your Fireworks key in .env
 
 Open http://localhost:8000 and press **Run**. The default run screens the
 pre-filled invented patient against 25 recruiting "non-small cell lung cancer"
-trials (takes about 30-40 seconds).
+trials (about 30-60 seconds, depending on API latency). The trial count box
+goes up to 500; 300 trials took about 6 minutes at the default concurrency.
 
-## How it works
+After a run, the **Top questions** panel lists the 5 questions that would
+resolve the most unknown criteria in still-possible trials. Type an answer and
+press Apply: the answer is added to the patient summary and only the affected
+criteria are re-checked, live.
+
+## How a run works
+
+1. **Fetch** recruiting trials (cached on disk).
+2. **Pre-filter** on the registry's structured age and sex fields, before any
+   model call. Patient age and sex are parsed from the summary with regexes; if
+   either cannot be parsed, that field is not used.
+3. **Split** each trial's eligibility text into single criteria (cached).
+4. **Match** each criterion, **exclusions first**: if any exclusion fails, the
+   trial is not eligible and its inclusion criteria are skipped (no calls).
+5. **Second pass**: criteria the model answers with low confidence are
+   re-checked once with `reasoning_effort="high"`; that verdict is final. Both
+   passes (model, verdict, confidence) are kept and shown in the detail view.
+6. **Rank**: any fail means "not eligible"; otherwise by share of passes, then
+   fewest unknowns.
+
+### Rules the matcher enforces
+
+- **Never guess**: information missing from the summary means `unknown`, with a
+  question to ask.
+- **Never convert scales or units**: a criterion on a different scale or unit
+  than the summary (Karnofsky vs ECOG, mg/dL vs umol/L, "x ULN" without the
+  lab's ULN) is `unknown`, with a question asking for the value on the
+  criterion's scale. Performance scales and ULN thresholds are enforced in code
+  before any model call (`matcher.scale_mismatch`, `matcher.uln_mismatch`);
+  other units by the prompt.
+- Pass/fail is decided in code from the model's met / not_met judgement, so
+  exclusion logic cannot be flipped.
+- Criteria for a cohort the patient is clearly not in pass as "not applicable"
+  and are left out of the pass share.
+
+## Files
 
 | File | Role |
 |---|---|
-| `llm.py` | One shared async client for every model call (Fireworks, model `"auto"`). Records the response `model` field, latency and tokens per call. At most 20 calls at once; retries with exponential backoff on rate limits, timeouts and 5xx. |
-| `trials.py` | Fetches recruiting studies from the ClinicalTrials.gov v2 API and extracts NCT ID, title, phase and eligibility text. Cached in `cache/trials/`. |
-| `criteria.py` | Splits eligibility text into single criteria tagged inclusion/exclusion (strict JSON). Cohort-specific criteria get a `[cohort]` prefix. Cached in `cache/criteria/`. |
-| `matcher.py` | Checks one criterion against the patient. The model says whether the criterion is `met` / `not_met` / `unknown` / `not_applicable`; code maps that to pass/fail/unknown, so exclusion logic cannot be flipped. Missing information is always `unknown`, with a question to ask. |
-| `scoring.py` | Any fail means "not eligible". Otherwise trials are ranked by share of passes (not-applicable cohort criteria excluded), then by fewest unknowns. |
-| `main.py` | `POST /run` streams server-sent events; `GET /stats` returns cumulative totals; `/` serves the page. |
+| `llm.py` | One shared async client for every model call (Fireworks, model `"auto"`). Records response `model`, latency, tokens and cost per call. Concurrency limit 40 (env `TRIALSPRINT_CONCURRENCY`); retries with backoff on 429, timeouts (25 s per call) and 5xx. |
+| `trials.py` | Registry fetch (with pagination) and the age/sex pre-filter. |
+| `criteria.py` | Splits eligibility text into criteria (strict JSON, `reasoning_effort="none"`). |
+| `matcher.py` | Per-criterion verdicts, scale/unit guards, confidence and second pass. |
+| `questions.py` | Merges unknown questions that ask for the same fact. |
+| `scoring.py` | Trial status and ranking. |
+| `main.py` | API (below); keeps the last 5 runs in memory for questions/answers. |
 | `static/index.html` | Single page, no build step. |
+| `scripts/bench.py` | Concurrency benchmark; results in `bench/results.json`. |
 
 ### API
 
 ```bash
-# stream a run (SSE events: status, trials, criteria, criterion, trial_done, done)
+# stream a run (SSE: status, prefilter, trials, criteria, criterion, trial_done, done)
 curl -N -X POST localhost:8000/run -H 'Content-Type: application/json' \
   -d '{"patient": "Invented: 62F, stage IV NSCLC, ECOG 1 ...", "condition": "non-small cell lung cancer", "max_trials": 25}'
 
-# totals since server start: calls, calls per model, avg latency, tokens, total time
+# top 5 merged questions for a run (run_id comes in the "trials" event)
+curl -X POST localhost:8000/questions -H 'Content-Type: application/json' -d '{"run_id": "..."}'
+
+# answer one; streams the re-checked criteria (SSE)
+curl -N -X POST localhost:8000/answer -H 'Content-Type: application/json' \
+  -d '{"run_id": "...", "question_id": "...", "answer": "No other cancers."}'
+
+# second-pass report for a run: how often it changed verdicts, models per pass
+curl 'localhost:8000/second-pass?run_id=...'
+
+# totals since server start: calls, calls per model, latency, tokens, cost, 429s
 curl localhost:8000/stats
 ```
 
-### Caching
+## Benchmark (294 trials, 5,775 criteria, December 2026)
+
+```bash
+.venv/bin/python scripts/bench.py --trials 300 --steps 20 40 80
+```
+
+| Concurrency | Time | Calls/s | 429s (retried) | Timeouts (retried) | Errors | p95 latency | Cost |
+|---|---|---|---|---|---|---|---|
+| 20 | 776 s | 6.6 | 0 | 53 | 0 | 8.7 s | $3.35 |
+| **40** | **360 s** | **14.3** | 1,246 | 9 | 0 | 7.5 s | $3.44 |
+| 80 | 384 s | 13.4 | 143 | 83 | 0 | 15.3 s | $3.23 |
+
+40 is the default. At 80, per-call latency roughly doubled, so it was slower
+overall. Exclusion-first skipped about 900 inclusion checks per run.
+
+## Caching
 
 Registry results and criteria splits are cached as JSON under `cache/`. Repeat
-runs do not call the registry and only make the per-criterion matching calls.
-Delete `cache/` to fetch fresh trials.
+runs do not call the registry and only make the matching calls. Delete `cache/`
+to fetch fresh trials.
 
 ## Known limits
 
-- The model decides; it can be wrong. Every verdict shows its reason and the model that answered.
+- The model decides; it can be wrong. Every verdict shows its reason and the model(s) that answered.
+- The second pass with higher reasoning effort is more willing to read "not mentioned" as "not present"; see the second-pass report.
 - Splitting is capped at 60 criteria per trial.
-- Criteria for cohorts the patient is clearly not in are marked pass (not applicable).

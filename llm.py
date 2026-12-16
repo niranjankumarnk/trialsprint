@@ -24,9 +24,10 @@ load_dotenv(Path(__file__).resolve().parent / ".env")
 
 BASE_URL = "https://api.fireworks.ai/inference/v1"
 MODEL = "auto"
-MAX_CONCURRENCY = int(os.getenv("TRIALSPRINT_CONCURRENCY", "20"))
+# 40 was fastest of 20/40/80 on 294 trials (bench/results.json): 80 doubled latency.
+MAX_CONCURRENCY = int(os.getenv("TRIALSPRINT_CONCURRENCY", "40"))
 MAX_RETRIES = 6
-DEFAULT_TIMEOUT = 60.0  # seconds; a hung call is retried instead of stalling a run
+DEFAULT_TIMEOUT = 25.0  # seconds; p95 is ~5-10s, so a stuck call is retried instead of stalling a trial
 
 
 @dataclass
@@ -43,8 +44,11 @@ class Stats:
     rate_limited: int = 0  # 429 responses (each was retried with backoff)
     timeouts: int = 0
 
-    def record(self, model: str, latency: float, prompt_tokens: int, completion_tokens: int) -> None:
+    cost_usd: float = 0.0  # as reported by Fireworks in usage.cost
+
+    def record(self, model: str, latency: float, prompt_tokens: int, completion_tokens: int, cost: float = 0.0) -> None:
         self.calls += 1
+        self.cost_usd += cost
         self.per_model[model] += 1
         self.latency_total += latency
         self.latencies.append(latency)
@@ -67,6 +71,7 @@ class Stats:
                 "completion": self.completion_tokens,
                 "total": self.prompt_tokens + self.completion_tokens,
             },
+            "cost_usd": round(self.cost_usd, 4),
             "total_time_s": round(self.total_time, 2),
             "runs": self.runs,
         }
@@ -157,10 +162,11 @@ async def chat(
         usage = resp.usage
         pt = usage.prompt_tokens if usage else 0
         ct = usage.completion_tokens if usage else 0
+        cost = float(getattr(usage, "cost", 0) or 0) if usage else 0.0
         model = resp.model or "unknown"
         for s in (GLOBAL_STATS, run_stats):
             if s is not None:
-                s.record(model, latency, pt, ct)
+                s.record(model, latency, pt, ct, cost)
         return resp.choices[0].message.content or "", model
     raise RuntimeError("unreachable")
 

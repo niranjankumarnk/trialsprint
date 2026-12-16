@@ -26,7 +26,7 @@ from criteria import split_criteria
 from matcher import match_criterion, second_pass_report
 from questions import group_questions
 from scoring import rank, score_trial
-from trials import fetch_trials
+from trials import fetch_trials, prefilter
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
 STATIC = Path(__file__).resolve().parent / "static"
@@ -117,6 +117,19 @@ async def stream(state: RunState, work):
             pass
 
 
+SKIPPED = {
+    "verdict": "skipped",
+    "reason": "Not checked: an exclusion criterion already failed, so the trial is not eligible.",
+    "question": "",
+    "model": "-",
+    "not_applicable": False,
+    "confidence": "high",
+    "first_pass": None,
+    "second_pass": None,
+    "changed": False,
+}
+
+
 async def check(state: RunState, ti: int, ci: int, q: asyncio.Queue) -> None:
     r = await match_criterion(state.patient, state.criteria[ti][ci])
     state.results[ti][ci] = r
@@ -134,7 +147,18 @@ async def screen_trial(state: RunState, ti: int, q: asyncio.Queue) -> None:
     state.criteria[ti] = crits
     state.results[ti] = [None] * len(crits)
     await q.put(("criteria", {"trial": ti, "criteria": crits}))
-    await asyncio.gather(*(check(state, ti, ci, q) for ci in range(len(crits))))
+
+    # Exclusions first: one failed exclusion settles the trial, so the
+    # inclusion criteria are then skipped instead of sent to the model.
+    excl = [ci for ci, c in enumerate(crits) if c["type"] == "exclusion"]
+    incl = [ci for ci, c in enumerate(crits) if c["type"] != "exclusion"]
+    await asyncio.gather(*(check(state, ti, ci, q) for ci in excl))
+    if any(state.results[ti][ci]["verdict"] == "fail" for ci in excl):
+        for ci in incl:
+            state.results[ti][ci] = SKIPPED
+            await q.put(("criterion", {"trial": ti, "index": ci, **SKIPPED}))
+    else:
+        await asyncio.gather(*(check(state, ti, ci, q) for ci in incl))
     await q.put(("trial_done", {"trial": ti, "score": state.score(ti)}))
 
 
@@ -143,7 +167,7 @@ async def screen_trial(state: RunState, ti: int, q: asyncio.Queue) -> None:
 class RunRequest(BaseModel):
     patient: str = Field(..., min_length=10)
     condition: str = "non-small cell lung cancer"
-    max_trials: int = Field(25, ge=1, le=100)
+    max_trials: int = Field(25, ge=1, le=500)
 
 
 @app.post("/run")
@@ -155,7 +179,10 @@ async def run(req: RunRequest):
 
     async def work(q: asyncio.Queue):
         await q.put(("status", {"message": f"Fetching recruiting trials for '{req.condition}'..."}))
-        trials, cached = await fetch_trials(req.condition, req.max_trials)
+        fetched, cached = await fetch_trials(req.condition, req.max_trials)
+        trials, dropped, fields = prefilter(fetched, req.patient)
+        await q.put(("prefilter", {"fetched": len(fetched), "kept": len(trials), "dropped": dropped,
+                                   "patient_age": fields["age"], "patient_sex": fields["sex"]}))
         state.trials = trials
         state.criteria = [[] for _ in trials]
         state.results = [[] for _ in trials]
