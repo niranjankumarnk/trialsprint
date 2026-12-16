@@ -40,6 +40,8 @@
   .sq.flash { box-shadow:0 0 0 2px #0969da; }
   .badge { font-size:12px; text-align:right; } .badge.ne { color:var(--fail); } .badge.pe { color:var(--pass); }
   .badge.strong { color:var(--pass); font-weight:700; } .badge.need { color:#9a6700; }
+  #replaybanner { margin:-14px -14px 12px; padding:8px 14px; background:#f3e8ff; color:#5a2d91; border-bottom:1px solid #d8b9ff; border-radius:8px 8px 0 0; font-weight:600; }
+  #replaybanner .sub { font-weight:400; color:#6e4aa0; }
   #tierbar { display:none; gap:8px; flex-wrap:wrap; margin-bottom:8px; }
   .tier { padding:2px 10px; border-radius:12px; font-size:13px; font-weight:600; }
   .tier.strong { background:#dafbe1; color:#116329; } .tier.need { background:#fff8c5; color:#7d4e00; } .tier.ne { background:#ffebe9; color:#a40e26; }
@@ -116,10 +118,12 @@ City: Boston, Massachusetts, USA.</textarea>
 
   <section>
     <div class="card" style="margin-bottom:16px">
+      <div id="replaybanner" style="display:none"></div>
       <div id="statsbar">
         <div class="stat"><b><span id="s-trials">0</span><span class="of"> / <span id="s-total">0</span></span></b><span>trials finished</span></div>
-        <div class="stat"><b id="s-rate">0.0</b><span>checks per second</span></div>
-        <div class="stat"><b id="s-secs">0.0</b><span>seconds elapsed</span></div>
+        <div class="stat"><b id="s-rate">0.0</b><span id="l-rate">checks per second</span></div>
+        <div class="stat"><b id="s-secs">0.0</b><span id="l-secs">seconds elapsed</span></div>
+        <div class="stat" id="st-first" style="display:none"><b id="s-first">-</b><span>first result after (original)</span></div>
         <div class="stat"><b id="s-crit">0</b><span>criteria checked</span></div>
         <div class="stat"><b id="s-calls">0</b><span>model calls</span></div>
         <div id="models"></div>
@@ -225,6 +229,7 @@ function handle(event, d) {
   if (d.stats) renderStats(d.stats);
   switch (event) {
     case "status": $("status").textContent = d.message; break;
+    case "replay": showReplay(d); break;
     case "error": $("status").textContent = "Error: " + d.message; break;
     case "trials":
       runId = d.run_id;
@@ -297,7 +302,9 @@ async function streamSSE(url, body) {
 
 // Live counter: seconds elapsed and checks per second for the current run or answer.
 const live = { start: 0, checks: 0, timer: null };
+let replaying = false;
 function tick() {
+  if (replaying) return;  // a replay shows the original run's numbers, not live ones
   const secs = (performance.now() - live.start) / 1000;
   $("s-secs").textContent = secs.toFixed(1);
   $("s-rate").textContent = secs > 0 ? (live.checks / secs).toFixed(1) : "0.0";
@@ -326,6 +333,11 @@ async function loadQuestions() {
     document.querySelectorAll(".tq form").forEach(f => f.onsubmit = async e => {
       e.preventDefault();
       if (busy) return;
+      if (replaying) {  // the answer re-check is live: switch the counters back to live values
+        clearReplay();
+        $("replaybanner").style.display = "block";
+        $("replaybanner").innerHTML = 'Replay of a saved run <span class="sub">· this answer re-check is live and uses the model.</span>';
+      }
       setBusy(true);
       try { await streamSSE("/answer", { run_id: runId, question_id: f.dataset.id, answer: f.querySelector("input").value }); }
       catch (err) { $("status").textContent = "Error: " + err.message; }
@@ -335,7 +347,29 @@ async function loadQuestions() {
   } catch (e) { $("tqlist").innerHTML = `<div class="sub">Could not load questions: ${esc(e.message)}</div>`; }
 }
 
+function showReplay(d) {
+  replaying = true;
+  const speed = d.speed === 0 ? "instantly" : `at ${d.speed}x speed`;
+  $("replaybanner").style.display = "block";
+  $("replaybanner").innerHTML = `Replay of a saved run <span class="sub">· recorded ${esc(d.saved_at)} (${esc(d.mode)} mode), played back ${speed}. No model calls; all numbers below are from the original run.</span>`;
+  $("l-secs").textContent = "seconds total (original)";
+  $("s-secs").textContent = d.total_s != null ? d.total_s.toFixed(1) : "-";
+  $("l-rate").textContent = "checks per second (original)";
+  $("s-rate").textContent = d.total_s ? (d.criteria_checked / d.total_s).toFixed(1) : "-";
+  $("st-first").style.display = "";
+  $("s-first").textContent = d.first_result_s != null ? `${d.first_result_s.toFixed(1)} s` : "-";
+}
+
+function clearReplay() {
+  replaying = false;
+  $("replaybanner").style.display = "none";
+  $("l-secs").textContent = "seconds elapsed";
+  $("l-rate").textContent = "checks per second";
+  $("st-first").style.display = "none";
+}
+
 function resetView() {
+  clearReplay();
   trials = []; order = []; selected = null; runId = null; prefilterMsg = ""; renderGrid();
   $("tierbar").style.display = "none";
   $("tqlist").innerHTML = "";
