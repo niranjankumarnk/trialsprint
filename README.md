@@ -115,6 +115,24 @@ curl localhost:8000/stats
 40 is the default. At 80, per-call latency roughly doubled, so it was slower
 overall. Exclusion-first skipped about 900 inclusion checks per run.
 
+## Evaluation
+
+`eval/criteria.csv` holds 40 criteria sampled from 40 different trials (20
+inclusion, 20 exclusion), with a blank `my_label` column. The app's verdicts
+are not in the file, so labels are not anchored on them. Label each row
+`pass`, `fail` or `unknown` (or `p` / `f` / `u`) for the patient in
+`eval/patient.txt`, then:
+
+```bash
+.venv/bin/python scripts/eval.py
+```
+
+It runs the current matcher on every labelled row (about 40 model calls), then
+prints accuracy, a confusion table and every disagreement with the app's
+reason and models. The app's answers are saved to `eval/last_run.json`.
+To draw a new sample: `.venv/bin/python scripts/make_eval_set.py --seed 8`
+(this overwrites `eval/criteria.csv`, including any labels).
+
 ## Caching
 
 Registry results and criteria splits are cached as JSON under `cache/`. Repeat

@@ -1,0 +1,11 @@
+Invented demo patient (not a real person).
+Age: 62. Sex: female.
+Diagnosis: non-small cell lung cancer, adenocarcinoma histology, stage IV (metastases to bone and contralateral lung). Diagnosed March 2025.
+Biomarkers: EGFR negative, ALK negative, ROS1 negative, KRAS G12C positive, PD-L1 TPS 60%.
+Prior treatments: carboplatin + pemetrexed + pembrolizumab x 4 cycles, then pemetrexed + pembrolizumab maintenance; radiographic progression in October 2026. No prior KRAS inhibitor. No prior surgery for lung cancer.
+Measurable disease per RECIST 1.1: yes (right lower lobe mass 3.1 cm).
+Brain MRI (November 2026): no brain metastases.
+Key labs (December 2026): ANC 2.4 x10^9/L, hemoglobin 11.3 g/dL, platelets 215 x10^9/L, creatinine 0.9 mg/dL (CrCl ~72 mL/min), total bilirubin 0.6 mg/dL, AST 28 U/L, ALT 31 U/L.
+ECOG performance status: 1.
+Other: former smoker (30 pack-years, quit 2015), controlled hypertension, not pregnant (postmenopausal).
+City: Boston, Massachusetts, USA.
