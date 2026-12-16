@@ -151,7 +151,8 @@ but has no CNS item, so that is run-to-run variation, not this change.
 
 ### 2. Result tiers (`3baa44c`)
 
-Proposed and implemented with configurable thresholds: **strong match** = no
+Proposed and implemented with configurable thresholds: **Closest matches**
+(first called "strong match"; renamed 2026-12-16) = no
 fails, at most 4 unknowns, at least 40% passes; **needs more information** =
 no fails otherwise; **not eligible** = any fail. The never-guess rule leaves
 many unknowns (median possibly-eligible trial: 10 unknowns, about 75% of its
@@ -159,13 +160,13 @@ criteria), so the limit is an absolute count, with a pass-share floor.
 
 Counts on the saved 294-trial run:
 
-| Strong if no fails and | Strong | Needs more info | Not eligible |
+| Closest match if no fails and | Closest | Needs more info | Not eligible |
 |---|---|---|---|
 | <=3 unknowns, >=50% pass | 5 | 106 | 183 |
 | **<=4 unknowns, >=40% pass (in use)** | **11** | **100** | 183 |
 | <=5 unknowns, >=40% pass | 13 | 98 | 183 |
 
-Awaiting confirmation of the thresholds.
+Thresholds confirmed on 2026-12-16 (see below).
 
 ### 3. Replay honesty (`420dd65`)
 
@@ -191,3 +192,52 @@ deployed, awaiting approval.
 Pushed to a **private** repository: https://github.com/niranjankumarnk/trialsprint.
 History checked for secrets first: `.env`, `cache/` and `runs/` were never
 tracked.
+
+## 2026-12-16: decisions and public demo
+
+Decisions:
+
+1. **Tiers confirmed**: no fails, at most 4 unknowns, at least 40% passes.
+   Renamed "strong match" to **Closest matches** everywhere (`64ec39b`).
+2. **Public demo approved**: Render, replay for visitors, passcode for live
+   runs, live runs capped at 50 trials, one live run at a time, $5 daily cap.
+3. **No further tuning on eval rows.** Row 32 (breastfeeding) stays a
+   disagreement; matcher behaviour is not changed to fit eval rows.
+
+### Demo mode (`f93e380`)
+
+`PUBLIC_DEMO=1` turns it on (off by default, so local use is unchanged).
+`/run`, `/questions` and `/answer` (the endpoints that call the model) need
+`DEMO_PASSCODE` in a request header. Other protections:
+- 10 wrong tries per hour per IP,
+- one live run at a time,
+- at most 50 trials per live run,
+- $5 per UTC day, checked before and during runs.
+
+Visitors see only the committed demo runs. Runs recorded on the server, which
+contain the text passcode holders typed, are not listed. The page opens on
+"Watch saved run" and shows a notice when the server is slow to answer
+(free-tier wake-up). Tested locally in demo mode:
+- watching a saved run without a passcode,
+- refusal without the passcode,
+- the wake notice, with requests delayed artificially,
+- a 2-trial live run with a local test passcode; the run slot was taken
+  during the run and freed afterwards.
+
+Limitation: the daily spend counter lives in memory and resets when the
+server restarts, which happens when a free instance spins down. Keep a
+spending limit on the Fireworks account as a backstop.
+
+### Demo runs (`2244ee3`)
+
+Recorded through `POST /run`, batched, 50 trials each, $1.47 in total:
+
+| Example | Time | Requests | Cost | Closest / needs info / not eligible |
+|---|---|---|---|---|
+| 1: stage IV, after treatment | 24.4 s | 163 | $0.52 | 1 / 13 / 36 |
+| 2: stage III, EGFR, untreated | 22.8 s | 157 | $0.54 | 2 / 5 / 43 |
+| 3: stage IV squamous, 2 prior lines | 62.0 s | 165 | $0.41 | 1 / 9 / 40 |
+
+The 294-trial run (11 / 100 / 183) is included too. All four are gzipped in
+`demo_runs/` (1.4 MB) and committed. Not deployed yet: the Render service is
+to be created by the owner.

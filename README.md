@@ -60,6 +60,36 @@ resolve the most unknown criteria in still-possible trials. Type an answer and
 press Apply: the answer is added to the patient summary and only the affected
 criteria are re-checked, live.
 
+## Public demo mode
+
+Set `PUBLIC_DEMO=1` to run the app as a public demo (off by default):
+
+| Setting | Default | Effect |
+|---|---|---|
+| `PUBLIC_DEMO` | off | Demo mode on |
+| `DEMO_PASSCODE` | none | Passcode for live runs; if unset, live runs are off |
+| `DEMO_MAX_TRIALS` | 50 | Trials per live run |
+| `DEMO_DAILY_CAP_USD` | 5 | Stop live model use once today's (UTC) spend reaches this |
+
+Visitors can watch the committed example runs in `demo_runs/` without a
+passcode. Running live, finding top questions and applying answers all call
+the model, so they need the passcode. Only one live run can stream at a
+time, and runs recorded on the server are not listed publicly. The spend
+counter lives in memory and resets on restart, so also set a spending limit
+on the Fireworks account. To re-record the example runs (about $1.50):
+`scripts/record_demo_runs.py`.
+
+### Deploying on Render
+
+- **Build command:** `pip install -r requirements.txt`
+- **Start command:** `uvicorn main:app --host 0.0.0.0 --port $PORT`
+- **Health check path:** `/healthz`
+- **Environment variables:**
+  - `PYTHON_VERSION=3.12.13`
+  - `PUBLIC_DEMO=1`
+  - `FIREWORKS_API_KEY` (secret)
+  - `DEMO_PASSCODE` (secret)
+
 ## How a run works
 
 1. **Fetch** recruiting trials (cached on disk).
@@ -112,6 +142,8 @@ criteria are re-checked, live.
 | `questions.py` | Merges unknown questions that ask for the same fact. |
 | `scoring.py` | Trial status, tiers and ranking. |
 | `main.py` | API (below); keeps the last 5 runs in memory for questions/answers. |
+| `demo.py` | Public demo mode: passcode, one live run at a time, trial cap, daily spend cap. |
+| `demo_runs/` | Committed example runs that the public demo replays. |
 | `static/index.html` | Single page, no build step. |
 | `scripts/bench.py` | Concurrency benchmark; results in `bench/results.json`. |
 | `scripts/compare_batch.py` | Batched vs single-call on the same cached trials; results in `bench/batch_compare.json`. |
