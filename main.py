@@ -9,6 +9,7 @@ GET  /stats      totals since server start
 from __future__ import annotations
 
 import asyncio
+import gzip
 import json
 import logging
 import time
@@ -18,10 +19,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
+import demo
 import llm
 import matcher
 from criteria import split_criteria
@@ -32,7 +34,8 @@ from trials import fetch_trials, prefilter
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
 STATIC = Path(__file__).resolve().parent / "static"
-RUNS_DIR = Path(__file__).resolve().parent / "runs"  # saved runs for replay
+RUNS_DIR = Path(__file__).resolve().parent / "runs"  # runs recorded on this server (not in git)
+DEMO_RUNS_DIR = Path(__file__).resolve().parent / "demo_runs"  # example runs committed for the public demo
 log = logging.getLogger("trialsprint.main")
 TOP_QUESTIONS = 5
 MAX_RUNS_KEPT = 5
@@ -129,7 +132,7 @@ class Recorder:
         return path
 
 
-async def stream(state: RunState, work, recorder: Recorder | None = None):
+async def stream(state: RunState, work, recorder: Recorder | None = None, on_finish=None):
     """Run `work(q)` and stream whatever it puts on the queue as SSE, then a ranking.
     With a recorder, every event is kept and the run is saved to runs/ at the end."""
     q: asyncio.Queue = asyncio.Queue()
@@ -162,6 +165,9 @@ async def stream(state: RunState, work, recorder: Recorder | None = None):
             if llm.fatal_error:  # no retry can fix this: stop the run with a clear message
                 yield sse("error", dict(llm.fatal_error))
                 return
+            if demo.cap_reached():  # public demo: today's budget ran out mid-run
+                yield sse("error", {"code": "daily_cap", "message": "Today's budget for live runs is used up."})
+                return
             data["stats"] = payload()
             if recorder:
                 recorder.add(event, data, time.perf_counter() - run_start)
@@ -183,6 +189,8 @@ async def stream(state: RunState, work, recorder: Recorder | None = None):
             yield sse("done", done)
     finally:
         task.cancel()  # client disconnected: stop outstanding work
+        if on_finish:
+            on_finish()
         try:
             llm.current_run_stats.reset(token)
         except ValueError:
@@ -257,10 +265,16 @@ class RunRequest(BaseModel):
     condition: str = "non-small cell lung cancer"
     max_trials: int = Field(50, ge=1, le=500)
     mode: Literal["batch", "single"] = "batch"  # batch: up to 10 criteria per call
+    example: int | None = None  # which example patient, recorded with saved runs
+    label: str | None = None
 
 
 @app.post("/run")
-async def run(req: RunRequest):
+async def run(req: RunRequest, request: Request):
+    demo.require_live(request, needs_run_slot=True)
+    if demo.PUBLIC_DEMO:
+        req.max_trials = min(req.max_trials, demo.DEMO_MAX_TRIALS)
+        demo.take_run_slot()
     state = RunState(id=uuid.uuid4().hex[:12], patient=req.patient, condition=req.condition,
                      batch_size=1 if req.mode == "single" else (matcher.BATCH_SIZE if matcher.BATCH_SIZE > 1 else 10))
     RUNS[state.id] = state
@@ -288,8 +302,10 @@ async def run(req: RunRequest):
         llm.GLOBAL_STATS.runs += 1
 
     recorder = Recorder({"condition": req.condition, "max_trials": req.max_trials, "mode": req.mode,
+                         "example": req.example, "label": req.label,
                          "patient": req.patient, "saved_at": time.strftime("%Y-%m-%d %H:%M:%S")})
-    return StreamingResponse(stream(state, work, recorder), media_type="text/event-stream",
+    on_finish = demo.release_run_slot if demo.PUBLIC_DEMO else None
+    return StreamingResponse(stream(state, work, recorder, on_finish), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
@@ -298,7 +314,8 @@ class QuestionsRequest(BaseModel):
 
 
 @app.post("/questions")
-async def top_questions(req: QuestionsRequest):
+async def top_questions(req: QuestionsRequest, request: Request):
+    demo.require_live(request)
     """Merge the unknowns' questions across still-possible trials; return the top 5."""
     state = get_run(req.run_id)
     items: list[tuple[int, int]] = []
@@ -341,7 +358,8 @@ class AnswerRequest(BaseModel):
 
 
 @app.post("/answer")
-async def answer(req: AnswerRequest):
+async def answer(req: AnswerRequest, request: Request):
+    demo.require_live(request)
     state = get_run(req.run_id)
     group = state.groups.get(req.question_id)
     if not group:
@@ -376,29 +394,70 @@ class ReplayRequest(BaseModel):
     speed: float = Field(10, ge=0, le=1000)  # 1 = original timing, 0 = as fast as possible
 
 
+def load_saved(path: Path) -> dict:
+    data = gzip.decompress(path.read_bytes()) if path.suffix == ".gz" else path.read_bytes()
+    return json.loads(data)
+
+
+def saved_paths() -> list[tuple[Path, bool]]:
+    """(path, is_demo): committed demo runs first (in name order), then this server's runs, newest first.
+    In public demo mode only the committed demo runs are listed or replayable: runs recorded on the
+    server hold whatever patient text a passcode holder typed, which visitors should not see."""
+    demo_files = sorted(p for p in DEMO_RUNS_DIR.glob("*.json*")) if DEMO_RUNS_DIR.exists() else []
+    own = sorted(RUNS_DIR.glob("*.json"), reverse=True) if RUNS_DIR.exists() and not demo.PUBLIC_DEMO else []
+    return [(p, True) for p in demo_files] + [(p, False) for p in own]
+
+
+def find_saved(name: str) -> Path | None:
+    name = Path(name).name  # no directory traversal
+    for p, _ in saved_paths():
+        if p.name == name:
+            return p
+    return None
+
+
+_meta_cache: dict[tuple[str, float], dict] = {}
+
+
 @app.get("/runs")
 async def saved_runs():
-    """Saved runs (newest first) that /replay can stream without model calls."""
+    """Saved runs that /replay can stream without model calls: the committed
+    demo runs first, then runs recorded on this server (newest first)."""
     out = []
-    for path in sorted(RUNS_DIR.glob("*.json"), reverse=True):
-        try:
-            meta = json.loads(path.read_text())["meta"]
-        except (OSError, ValueError, KeyError):
-            continue
-        out.append({"name": path.name, **{k: meta.get(k) for k in (
+    for path, is_demo in saved_paths():
+        key = (str(path), path.stat().st_mtime)
+        if key not in _meta_cache:  # files can be several MB; parse each once
+            try:
+                _meta_cache[key] = load_saved(path)["meta"]
+            except (OSError, ValueError, KeyError):
+                continue
+        meta = _meta_cache[key]
+        out.append({"name": path.name, "demo": is_demo, **{k: meta.get(k) for k in (
             "saved_at", "condition", "mode", "trials", "criteria_checked", "total_s",
-            "first_result_s", "possibly_eligible", "tiers")}})
+            "first_result_s", "possibly_eligible", "tiers", "example", "label")}})
     return {"runs": out}
+
+
+@app.get("/config")
+async def page_config():
+    """Demo-mode settings for the page (no secrets, no spend figures)."""
+    return demo.config()
+
+
+@app.get("/healthz")
+async def healthz():
+    """Cheap liveness check for the host and for the page's wake-up notice."""
+    return {"ok": True}
 
 
 @app.post("/replay")
 async def replay(req: ReplayRequest):
     """Stream a saved run with its original event timing (scaled by `speed`).
     No model calls. The run is rebuilt in memory, so Top questions work after it."""
-    path = RUNS_DIR / Path(req.name).name  # no directory traversal
-    if not path.exists():
+    path = find_saved(req.name)
+    if path is None:
         raise HTTPException(404, f"No saved run named {req.name!r}")
-    saved = json.loads(path.read_text())
+    saved = load_saved(path)
     meta = saved["meta"]
     state = RunState(id=uuid.uuid4().hex[:12], patient=meta["patient"], condition=meta["condition"])
     RUNS[state.id] = state
@@ -412,6 +471,7 @@ async def replay(req: ReplayRequest):
             "trials": meta.get("trials"), "criteria_checked": meta.get("criteria_checked"),
             "total_s": meta.get("total_s"), "first_result_s": meta.get("first_result_s"),
             "requests": stats.get("requests", stats.get("calls")), "cost_usd": stats.get("cost_usd"),
+            "patient": meta.get("patient"), "example": meta.get("example"),
         })
         yield sse("status", {"message": f"Replaying saved run from {meta.get('saved_at')} "
                                         f"({meta.get('trials')} trials, {meta.get('mode')} mode) at "
