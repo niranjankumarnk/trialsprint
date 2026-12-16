@@ -113,3 +113,33 @@ def test_runs_recorded_on_the_server_are_hidden_in_demo_mode(client, tmp_path):
     names = [r["name"] for r in client.get("/runs").json()["runs"]]
     assert names == ["example1_demo.json.gz"]
     assert client.post("/replay", json={"name": "20261216-000000_1trials_batch_x.json", "speed": 0}).status_code == 404
+
+
+def test_download_demo_run_needs_no_passcode(client):
+    r = client.get("/runs/download", params={"name": "example1_demo.json.gz"})
+    assert r.status_code == 200
+    assert json.loads(gzip.decompress(r.content))["meta"]["condition"] == "x"
+    assert "example1_demo.json.gz" in r.headers.get("content-disposition", "")
+
+
+def test_download_own_run_needs_passcode_in_demo_mode(client, tmp_path):
+    own = tmp_path / "own"
+    own.mkdir()
+    (own / "myrun.json").write_text(json.dumps({"meta": {"patient": "typed by a passcode holder"}}))
+    r = client.get("/runs/download", params={"name": "myrun.json"})
+    assert r.status_code == 403 and r.json()["detail"]["code"] == "passcode"
+    r = client.get("/runs/download", params={"name": "myrun.json"}, headers={"X-Demo-Passcode": "correct horse"})
+    assert r.status_code == 200 and json.loads(r.text)["meta"]["patient"].startswith("typed by")
+    assert r.headers["cache-control"] == "no-store"
+
+
+def test_download_unknown_run_is_404(client):
+    assert client.get("/runs/download", params={"name": "nope.json"}).status_code == 404
+
+
+def test_download_works_without_passcode_outside_demo_mode(client, monkeypatch, tmp_path):
+    monkeypatch.setattr(demo, "PUBLIC_DEMO", False)
+    own = tmp_path / "own"
+    own.mkdir()
+    (own / "myrun.json").write_text(json.dumps({"meta": {"patient": "local"}}))
+    assert client.get("/runs/download", params={"name": "myrun.json"}).status_code == 200

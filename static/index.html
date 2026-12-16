@@ -151,11 +151,16 @@ City: Boston, Massachusetts, USA.</textarea>
         <div class="stat" id="st-first" style="display:none"><b id="s-first">-</b><span>first result after (original)</span></div>
         <div class="stat"><b id="s-crit">0</b><span>criteria checked</span></div>
         <div class="stat"><b id="s-calls">0</b><span>model calls</span></div>
+        <div class="stat" id="st-cost" style="display:none"><b id="s-cost">-</b><span id="l-cost">this run cost</span></div>
         <div id="models"></div>
       </div>
       <div id="errorbox" role="alert"></div>
       <div id="tierbar"></div>
       <div id="status">Press Run to start.</div>
+      <div id="dlbox" style="display:none; margin-bottom:10px">
+        <button id="dl">Download this run (JSON)</button>
+        <span style="color:var(--muted);font-size:12px">Keep the file, or put it in the project's demo_runs folder to make it replayable for visitors.</span>
+      </div>
       <div class="legend">
         <i style="background:var(--pass)"></i>pass <i style="background:var(--fail)"></i>fail
         <i style="background:var(--unk)"></i>unknown <i style="background:var(--pending)"></i>pending
@@ -172,7 +177,7 @@ City: Boston, Massachusetts, USA.</textarea>
 <script>
 const $ = id => document.getElementById(id);
 // trials stay in server order (events refer to server indices); `order` is display order.
-let trials = [], order = [], selected = null, runId = null, busy = false, prefilterMsg = "";
+let trials = [], order = [], selected = null, runId = null, busy = false, prefilterMsg = "", lastSaved = null;
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
@@ -180,6 +185,10 @@ function renderStats(s) {
   if (!s) return;
   $("s-crit").textContent = s.criteria_checked;
   $("s-calls").textContent = s.calls;
+  if (s.cost_usd != null) {
+    $("st-cost").style.display = "";
+    $("s-cost").textContent = "$" + (+s.cost_usd).toFixed(2);
+  }
   $("models").innerHTML = Object.entries(s.calls_per_model)
     .map(([m, n]) => `<code>${esc(m)}</code> ${n}`).join(" &nbsp; ");
 }
@@ -296,6 +305,9 @@ function handle(event, d) {
       $("status").textContent = `${prefilterMsg} Done. Closest matches first (no fails, few unknowns), then trials that need more information.`
         + (sp ? ` Second pass: ${sp.second_pass_runs} low-confidence criteria re-checked, ${sp.disagreed_set_to_unknown} disagreed (set to unknown).` : "");
       if (d.saved_as) { $("status").textContent += ` Saved for replay as ${d.saved_as}.`; loadSaved(); }
+      // only a run recorded on this server is worth downloading; a replay just re-streamed a file we already have
+      $("dlbox").style.display = d.saved_as && !d.replayed_from ? "" : "none";
+      if (d.saved_as && !d.replayed_from) lastSaved = d.saved_as;
       if (d.replayed_from) $("status").textContent = `Replayed ${d.replayed_from}. ` + $("status").textContent;
       setTimeout(() => { trials.forEach(t => delete t.flash); schedule(); }, 2500);
       renderGrid(); break;
@@ -417,6 +429,7 @@ function showReplay(d) {
   $("s-rate").textContent = d.total_s ? (d.criteria_checked / d.total_s).toFixed(1) : "-";
   $("st-first").style.display = "";
   $("s-first").textContent = d.first_result_s != null ? `${d.first_result_s.toFixed(1)} s` : "-";
+  if (d.cost_usd != null) { $("l-cost").textContent = "this run cost (original)"; $("st-cost").style.display = ""; $("s-cost").textContent = "$" + (+d.cost_usd).toFixed(2); }
 }
 
 function clearReplay() {
@@ -425,17 +438,34 @@ function clearReplay() {
   $("l-secs").textContent = "seconds elapsed";
   $("l-rate").textContent = "checks per second";
   $("st-first").style.display = "none";
+  $("l-cost").textContent = "this run cost";
 }
 
 function resetView() {
   clearReplay();
   clearError();
-  trials = []; order = []; selected = null; runId = null; prefilterMsg = ""; renderGrid();
+  trials = []; order = []; selected = null; runId = null; prefilterMsg = ""; lastSaved = null; renderGrid();
   $("tierbar").style.display = "none";
   $("tqlist").innerHTML = "";
   $("detail").innerHTML = '<span style="color:var(--muted)">Click a trial to see every criterion.</span>';
   ["s-trials","s-total","s-crit","s-calls"].forEach(id => $(id).textContent = "0"); $("models").innerHTML = "";
+  $("dlbox").style.display = "none";
+  $("st-cost").style.display = "none"; $("s-cost").textContent = "-";
 }
+
+// Download the run just recorded, so it can be kept or promoted to demo_runs/.
+// In demo mode the passcode typed on the page is sent with the request.
+$("dl").onclick = async () => {
+  if (!lastSaved) return;
+  try {
+    const resp = await api(`/runs/download?name=${encodeURIComponent(lastSaved)}`);
+    if (!resp.ok) throw await errorFrom(resp);
+    const blob = await resp.blob();
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = lastSaved; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  } catch (e) { showFetchError(e); }
+};
 
 $("run").onclick = async () => {
   setBusy(true); resetView();

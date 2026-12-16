@@ -438,6 +438,27 @@ async def saved_runs():
     return {"runs": out}
 
 
+@app.get("/runs/download")
+async def download_run(name: str, request: Request):
+    """Download a saved run so it can be kept or promoted to demo_runs/.
+    Demo runs (committed in git) are public; runs recorded on this server hold the
+    patient text their owner typed, so in demo mode they need the passcode."""
+    path = find_saved(name)  # demo runs (listed for everyone) first
+    if path is None and RUNS_DIR.exists():
+        # runs recorded on this server are not listed or replayable in demo mode,
+        # but their owner can download one to keep it or promote it to demo_runs/
+        cand = RUNS_DIR / Path(name).name
+        if cand.suffix == ".json" and cand.is_file():
+            path = cand
+    if path is None:
+        raise HTTPException(404, f"No saved run named {name!r}")
+    if demo.PUBLIC_DEMO and path.parent != DEMO_RUNS_DIR:
+        demo.check_passcode(request)
+    media = "application/gzip" if path.suffix == ".gz" else "application/json"
+    # no-store: a passcode-protected file must not be served later from the browser cache
+    return FileResponse(path, media_type=media, filename=path.name, headers={"Cache-Control": "no-store"})
+
+
 @app.get("/config")
 async def page_config():
     """Demo-mode settings for the page (no secrets, no spend figures)."""
