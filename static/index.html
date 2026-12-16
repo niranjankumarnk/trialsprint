@@ -15,6 +15,7 @@
   .card { background:#fff; border:1px solid var(--line); border-radius:8px; padding:14px; }
   label { font-weight:600; display:block; margin-bottom:4px; }
   textarea { width:100%; height:260px; font:13px/1.4 ui-monospace,Menlo,monospace; padding:8px; border:1px solid var(--line); border-radius:6px; resize:vertical; }
+  select { padding:6px 8px; border:1px solid var(--line); border-radius:6px; font:inherit; background:#fff; max-width:100%; }
   input[type=text], input[type=number] { width:100%; padding:6px 8px; border:1px solid var(--line); border-radius:6px; font:inherit; }
   .row2 { display:grid; grid-template-columns: 1fr 80px; gap:8px; }
   button { padding:8px 12px; font:600 14px system-ui; color:#fff; background:#0969da; border:0; border-radius:6px; cursor:pointer; }
@@ -81,7 +82,26 @@ City: Boston, Massachusetts, USA.</textarea>
         <input type="text" id="condition" value="non-small cell lung cancer">
         <input type="number" id="ntrials" value="50" min="1" max="500" title="Number of trials to fetch (default 50, up to 500)">
       </div>
+      <div class="row2" style="margin-top:10px; grid-template-columns: 1fr;">
+        <select id="mode" title="How criteria are sent to the model">
+          <option value="batch" selected>Batched: up to 10 criteria per call (default)</option>
+          <option value="single">Single call per criterion</option>
+        </select>
+      </div>
       <button id="run">Run</button>
+      <details id="replaybox" style="margin-top:10px">
+        <summary style="cursor:pointer; color:var(--muted)">Replay a saved run (no model calls)</summary>
+        <div style="display:flex; flex-direction:column; gap:6px; margin-top:6px">
+          <select id="saved"><option value="">No saved runs yet</option></select>
+          <div style="display:flex; gap:6px">
+            <select id="speed" title="Replay speed">
+              <option value="1">1x (original timing)</option><option value="10" selected>10x</option>
+              <option value="50">50x</option><option value="0">instant</option>
+            </select>
+            <button id="replay" style="flex:1">Replay</button>
+          </div>
+        </div>
+      </details>
     </section>
     <section class="card" id="topq">
       <h3>Top questions</h3>
@@ -232,6 +252,8 @@ function handle(event, d) {
       const sp = d.second_pass;
       $("status").textContent = `${prefilterMsg} Done. ${pe} possibly eligible, ${d.ranking.length - pe} not eligible. Ranked by share of passes.`
         + (sp ? ` Second pass: ${sp.second_pass_runs} low-confidence criteria re-checked, ${sp.disagreed_set_to_unknown} disagreed (set to unknown).` : "");
+      if (d.saved_as) { $("status").textContent += ` Saved for replay as ${d.saved_as}.`; loadSaved(); }
+      if (d.replayed_from) $("status").textContent = `Replayed ${d.replayed_from}. ` + $("status").textContent;
       setTimeout(() => { trials.forEach(t => delete t.flash); schedule(); }, 2500);
       renderGrid(); break;
     }
@@ -273,7 +295,7 @@ function stopTimer() { clearInterval(live.timer); tick(); }
 
 function setBusy(b) {
   b ? startTimer() : stopTimer();
-  busy = b; $("run").disabled = b;
+  busy = b; $("run").disabled = b; $("replay").disabled = b;
   document.querySelectorAll(".tq button").forEach(x => x.disabled = b);
 }
 
@@ -301,17 +323,45 @@ async function loadQuestions() {
   } catch (e) { $("tqlist").innerHTML = `<div class="sub">Could not load questions: ${esc(e.message)}</div>`; }
 }
 
-$("run").onclick = async () => {
-  setBusy(true); trials = []; order = []; selected = null; runId = null; renderGrid();
+function resetView() {
+  trials = []; order = []; selected = null; runId = null; prefilterMsg = ""; renderGrid();
   $("tqlist").innerHTML = "";
   $("detail").innerHTML = '<span style="color:var(--muted)">Click a trial to see every criterion.</span>';
   ["s-trials","s-total","s-crit","s-calls"].forEach(id => $(id).textContent = "0"); $("models").innerHTML = "";
+}
+
+$("run").onclick = async () => {
+  setBusy(true); resetView();
   try {
-    await streamSSE("/run", { patient: $("patient").value, condition: $("condition").value, max_trials: +$("ntrials").value });
+    await streamSSE("/run", { patient: $("patient").value, condition: $("condition").value,
+                              max_trials: +$("ntrials").value, mode: $("mode").value });
   } catch (e) { $("status").textContent = "Error: " + e.message; }
   setBusy(false);
   loadQuestions();
 };
+
+async function loadSaved() {
+  try {
+    const d = await fetch("/runs").then(r => r.json());
+    $("saved").innerHTML = d.runs.length
+      ? d.runs.map(r => `<option value="${esc(r.name)}">${esc(r.saved_at)}: ${r.trials} trials, ${esc(r.mode)}, ${r.total_s}s, ${r.possibly_eligible} possibly eligible</option>`).join("")
+      : '<option value="">No saved runs yet</option>';
+  } catch (e) { /* replay list is optional */ }
+}
+
+$("replay").onclick = async () => {
+  const name = $("saved").value;
+  if (!name || busy) return;
+  setBusy(true); resetView();
+  try { await streamSSE("/replay", { name, speed: +$("speed").value }); }
+  catch (e) { $("status").textContent = "Error: " + e.message; }
+  setBusy(false);
+  // Merging questions calls the model, so after a replay it only runs on request.
+  $("tqlist").innerHTML = '<button id="loadq" style="width:100%">Find top questions (uses the model)</button>';
+  $("loadq").onclick = loadQuestions;
+};
+
+loadSaved();
 </script>
 </body>
 </html>

@@ -32,6 +32,14 @@ for a new trial count also fetches the registry). The trial count box goes up
 to 500; 300 trials took about 6 minutes single-call at concurrency 40. The
 stats bar shows trials finished, checks per second and seconds elapsed live.
 
+Batched mode (up to 10 criteria per call) is the default; pick "Single call
+per criterion" in the mode box, or send `"mode": "single"` to the API.
+
+Every run is saved to `runs/` with the timing of each event. Open **Replay a
+saved run** under the Run button to play one back (1x, 10x, 50x or instant)
+with no model calls. After a replay, Top questions loads only when you click
+the button, because merging questions uses the model.
+
 After a run, the **Top questions** panel lists the 5 questions that would
 resolve the most unknown criteria in still-possible trials. Type an answer and
 press Apply: the answer is added to the patient summary and only the affected
@@ -67,6 +75,11 @@ criteria are re-checked, live.
   criterion's scale. Performance scales and ULN thresholds are enforced in code
   before any model call (`matcher.scale_mismatch`, `matcher.uln_mismatch`);
   other units by the prompt.
+- **Brain and CNS**: "no brain metastases" settles criteria about brain,
+  intracranial or CNS metastases in general. Criteria naming leptomeningeal
+  disease, carcinomatous meningitis, spinal cord involvement or seizures stay
+  `unknown` with a question unless the summary mentions that item (enforced in
+  code, `matcher.cns_unsettled`).
 - Pass/fail is decided in code from the model's met / not_met judgement, so
   exclusion logic cannot be flipped.
 - Criteria for a cohort the patient is clearly not in pass as "not applicable"
@@ -93,6 +106,10 @@ criteria are re-checked, live.
 # stream a run (SSE: status, prefilter, trials, criteria, criterion, trial_done, done)
 curl -N -X POST localhost:8000/run -H 'Content-Type: application/json' \
   -d '{"patient": "Invented: 62F, stage IV NSCLC, ECOG 1 ...", "condition": "non-small cell lung cancer", "max_trials": 50}'
+
+# saved runs, and replay one with no model calls (speed 1 = original timing, 0 = instant)
+curl localhost:8000/runs
+curl -N -X POST localhost:8000/replay -H 'Content-Type: application/json' -d '{"name": "...json", "speed": 10}'
 
 # top 5 merged questions for a run (run_id comes in the "trials" event)
 curl -X POST localhost:8000/questions -H 'Content-Type: application/json' -d '{"run_id": "..."}'

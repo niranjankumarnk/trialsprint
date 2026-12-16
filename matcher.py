@@ -45,6 +45,12 @@ value without the lab's upper limit of normal), the status MUST be "unknown"
 and the question must ask for the value on the criterion's scale or unit.
 Never convert between clinical scales or units.
 
+Brain and CNS rule: a summary stating "no brain metastases" settles criteria
+about brain, intracranial or CNS metastases in general. It does NOT settle
+leptomeningeal disease (LMD), carcinomatous meningitis, spinal cord involvement
+or seizures: unless the summary mentions that item, the status is "unknown"
+with a question about it.
+
 Confidence: "high" if the answer follows directly from explicit patient facts
 (or the information is plainly absent). "low" if the criterion is ambiguous,
 needs clinical interpretation, the patient fact is borderline, or you are unsure
@@ -176,8 +182,34 @@ def _summary(r: dict) -> dict:
     return {k: r[k] for k in ("verdict", "confidence", "model", "reason")}
 
 
+# CNS items that "no brain metastases" does not settle. Each is unknown unless
+# the patient summary mentions it.
+CNS_ITEMS = {
+    "leptomeningeal disease": r"leptomening|\bLMD\b|meningeal",
+    "carcinomatous meningitis": r"carcinomatous meningitis|neoplastic meningitis|meningeal carcinomatosis",
+    "spinal cord involvement or compression": r"spinal cord|cord compression",
+    "seizures": r"seizure|epilep",
+}
+
+
+def cns_unsettled(patient: str, criterion_text: str) -> list[str]:
+    """Specific CNS items the criterion names but the patient summary does not mention."""
+    return [name for name, pat in CNS_ITEMS.items()
+            if re.search(pat, criterion_text, re.I) and not re.search(pat, patient, re.I)]
+
+
 def rule_result(patient: str, criterion: dict) -> dict | None:
-    """Code-level scale/unit guards, applied before any model call."""
+    """Code-level guards (scales, units, specific CNS items), applied before any model call."""
+    missing = cns_unsettled(patient, criterion["text"])
+    if missing:
+        items = " or ".join(missing)
+        return _result(
+            "unknown",
+            f"The criterion names {items}, which the patient summary does not mention; "
+            "\"no brain metastases\" does not settle it.",
+            f"Has the patient ever had {items}?",
+            "rule:cns-specific",
+        )
     scale = scale_mismatch(patient, criterion["text"])
     if scale:
         return _result(
