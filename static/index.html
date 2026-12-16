@@ -34,6 +34,7 @@
   .squares { display:flex; flex-wrap:wrap; gap:3px; }
   .sq { width:11px; height:11px; border-radius:2px; background:var(--pending); }
   .sq.pass { background:var(--pass); } .sq.fail { background:var(--fail); } .sq.unknown { background:var(--unk); }
+  .sq.skipped { background:repeating-linear-gradient(45deg,#fff 0 2px,#d0d7de 2px 4px); }
   .sq.excl { outline:1px solid #57606a; outline-offset:-1px; }
   .sq.flash { box-shadow:0 0 0 2px #0969da; }
   .badge { font-size:12px; text-align:right; } .badge.ne { color:var(--fail); } .badge.pe { color:var(--pass); }
@@ -42,7 +43,7 @@
   th, td { text-align:left; vertical-align:top; padding:6px; border-top:1px solid #eef1f4; }
   th { color:var(--muted); font-weight:600; }
   .v { font-weight:700; text-transform:uppercase; font-size:11px; }
-  .v.pass { color:var(--pass); } .v.fail { color:var(--fail); } .v.unknown { color:#57606a; }
+  .v.pass { color:var(--pass); } .v.fail { color:var(--fail); } .v.unknown { color:#57606a; } .v.skipped { color:#8c959f; }
   .q { color:#0969da; } .model { font-size:11px; color:var(--muted); font-family:ui-monospace,Menlo,monospace; }
   ul.questions { margin:6px 0 0; padding-left:20px; }
   #topq h3 { margin:0 0 4px; font-size:15px; } #topq .sub { color:var(--muted); font-size:12px; margin-bottom:8px; }
@@ -76,7 +77,7 @@ City: Boston, Massachusetts, USA.</textarea>
       <label for="condition" style="margin-top:10px">Condition</label>
       <div class="row2">
         <input type="text" id="condition" value="non-small cell lung cancer">
-        <input type="number" id="ntrials" value="25" min="1" max="100" title="Number of trials">
+        <input type="number" id="ntrials" value="25" min="1" max="500" title="Number of trials to fetch">
       </div>
       <button id="run">Run</button>
     </section>
@@ -100,6 +101,7 @@ City: Boston, Massachusetts, USA.</textarea>
       <div class="legend">
         <i style="background:var(--pass)"></i>pass <i style="background:var(--fail)"></i>fail
         <i style="background:var(--unk)"></i>unknown <i style="background:var(--pending)"></i>pending
+        <i style="background:repeating-linear-gradient(45deg,#fff 0 2px,#d0d7de 2px 4px)"></i>skipped (an exclusion already failed)
         <i style="background:#fff;outline:1px solid #57606a"></i>exclusion criterion
       </div>
       <div id="grid"></div>
@@ -112,7 +114,7 @@ City: Boston, Massachusetts, USA.</textarea>
 <script>
 const $ = id => document.getElementById(id);
 // trials stay in server order (events refer to server indices); `order` is display order.
-let trials = [], order = [], selected = null, runId = null, busy = false;
+let trials = [], order = [], selected = null, runId = null, busy = false, prefilterMsg = "";
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
@@ -128,7 +130,7 @@ function renderStats(s) {
 function badgeFor(t) {
   if (t.error && !t.score) return ["", esc(t.error)];
   if (!t.score) return ["", t.criteria ? "screening..." : "splitting criteria..."];
-  if (t.score.status === "not eligible") return ["ne", `not eligible (${t.score.fail} fail)`];
+  if (t.score.status === "not eligible") return ["ne", `not eligible (${t.score.fail} fail${t.score.skipped ? `, ${t.score.skipped} skipped` : ""})`];
   return ["pe", `${Math.round(t.score.pass_share*100)}% pass, ${t.score.unknown} unknown`];
 }
 
@@ -195,8 +197,11 @@ function handle(event, d) {
       runId = d.run_id;
       trials = d.trials.map(t => ({ ...t, results: {} }));
       order = trials.map((_, i) => i);
-      $("status").textContent = `Screening ${trials.length} recruiting trials${d.cached ? " (registry data from cache)" : ""}...`;
+      $("status").textContent = `${prefilterMsg} Screening ${trials.length} trials${d.cached ? " (registry data from cache)" : ""}...`;
       renderGrid(); break;
+    case "prefilter":
+      prefilterMsg = `Fetched ${d.fetched} trials; dropped ${d.dropped.length} by registry age/sex (patient: ${d.patient_age ?? "age ?"}, ${d.patient_sex?.toLowerCase() ?? "sex ?"}) before any model call.`;
+      $("status").textContent = prefilterMsg; break;
     case "criteria": trials[d.trial].criteria = d.criteria; schedule(); break;
     case "trial_error": trials[d.trial].error = d.error; break;
     case "criterion": trials[d.trial].results[d.index] = d; schedule(); return;
@@ -217,7 +222,7 @@ function handle(event, d) {
       order = d.ranking.map(s => { trials[byId[s.nct_id]].rank = s.rank; trials[byId[s.nct_id]].score = s; return byId[s.nct_id]; });
       const pe = d.ranking.filter(s => s.status === "possibly eligible").length;
       const sp = d.second_pass;
-      $("status").textContent = `Done. ${pe} possibly eligible, ${d.ranking.length - pe} not eligible. Ranked by share of passes.`
+      $("status").textContent = `${prefilterMsg} Done. ${pe} possibly eligible, ${d.ranking.length - pe} not eligible. Ranked by share of passes.`
         + (sp ? ` Second pass: ${sp.second_pass_runs} low-confidence criteria re-checked, ${sp.changed} changed.` : "");
       setTimeout(() => { trials.forEach(t => delete t.flash); schedule(); }, 2500);
       renderGrid(); break;

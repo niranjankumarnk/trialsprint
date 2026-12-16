@@ -3,7 +3,12 @@ from __future__ import annotations
 
 
 def score_trial(trial: dict, results: list[dict]) -> dict:
-    """results: list of {criterion, verdict, reason, question, model}."""
+    """results: list of {criterion, verdict, reason, question, model}.
+
+    "skipped" criteria (not checked because an exclusion already failed) are
+    counted separately and left out of the total."""
+    n_skipped = sum(r["verdict"] == "skipped" for r in results)
+    results = [r for r in results if r["verdict"] != "skipped"]
     n_pass = sum(r["verdict"] == "pass" for r in results)
     n_fail = sum(r["verdict"] == "fail" for r in results)
     n_unknown = sum(r["verdict"] == "unknown" for r in results)
@@ -20,6 +25,7 @@ def score_trial(trial: dict, results: list[dict]) -> dict:
         "unknown": n_unknown,
         "total": total,
         "not_applicable": n_na,
+        "skipped": n_skipped,
         "pass_share": round((n_pass - n_na) / applicable, 3) if applicable else 0.0,
         "failed": [r["criterion"]["text"] for r in results if r["verdict"] == "fail"],
         "unknown_questions": [r["question"] for r in results if r["verdict"] == "unknown"],
