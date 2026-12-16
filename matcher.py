@@ -48,8 +48,10 @@ Never convert between clinical scales or units.
 Brain and CNS rule: a summary stating "no brain metastases" settles criteria
 about brain, intracranial or CNS metastases in general. It does NOT settle
 leptomeningeal disease (LMD), carcinomatous meningitis, spinal cord involvement
-or seizures: unless the summary mentions that item, the status is "unknown"
-with a question about it.
+or seizures: those items are unknown unless the summary mentions them. But if
+another part of the criterion clearly decides it against the patient (an
+inclusion clearly not met, or an exclusion clearly met), answer from that part:
+e.g. "stage III without LMD" is not_met for a stage IV patient.
 
 Confidence: "high" if the answer follows directly from explicit patient facts
 (or the information is plainly absent). "low" if the criterion is ambiguous,
@@ -186,7 +188,7 @@ def _summary(r: dict) -> dict:
 # the patient summary mentions it.
 CNS_ITEMS = {
     "leptomeningeal disease": r"leptomening|\bLMD\b|meningeal",
-    "carcinomatous meningitis": r"carcinomatous meningitis|neoplastic meningitis|meningeal carcinomatosis",
+    "meningitis": r"meningitis|meningeal carcinomatosis",
     "spinal cord involvement or compression": r"spinal cord|cord compression",
     "seizures": r"seizure|epilep",
 }
@@ -198,18 +200,35 @@ def cns_unsettled(patient: str, criterion_text: str) -> list[str]:
             if re.search(pat, criterion_text, re.I) and not re.search(pat, patient, re.I)]
 
 
-def rule_result(patient: str, criterion: dict) -> dict | None:
-    """Code-level guards (scales, units, specific CNS items), applied before any model call."""
+def cap_cns(patient: str, criterion: dict, r: dict) -> dict:
+    """CNS rule, applied after the model's final verdict. If the criterion names
+    leptomeningeal disease, meningitis, spinal cord involvement or seizures that
+    the summary does not mention, the result can only be fail (some other part
+    clearly fails) or unknown with a question; never pass."""
     missing = cns_unsettled(patient, criterion["text"])
-    if missing:
-        items = " or ".join(missing)
-        return _result(
-            "unknown",
-            f"The criterion names {items}, which the patient summary does not mention; "
-            "\"no brain metastases\" does not settle it.",
-            f"Has the patient ever had {items}?",
-            "rule:cns-specific",
-        )
+    if not missing or r.get("cns_capped") or r["verdict"] in ("fail", "skipped"):
+        return r
+    items = " or ".join(missing)
+    question = f"Has the patient ever had {items}?"
+    out = dict(r)
+    out.update(
+        verdict="unknown",
+        not_applicable=False,
+        cns_capped=True,
+        reason=(f"The criterion names {items}, which the patient summary does not mention "
+                f"(\"no brain metastases\" does not settle it), and no other part of it clearly fails. "
+                f"Model ({r['verdict']}): {r['reason']}"),
+        question=f"{r['question']} Also: {question}" if r["verdict"] == "unknown" and r.get("question")
+        and question not in r["question"] else question,
+    )
+    log.info("cns cap | model said %s -> unknown | %.70s", r["verdict"], criterion["text"])
+    return out
+
+
+def rule_result(patient: str, criterion: dict) -> dict | None:
+    """Code-level guards (scales, units), applied before any model call. Specific
+    CNS items are handled after the model call instead (cap_cns), so a clear
+    fail elsewhere in the criterion still wins."""
     scale = scale_mismatch(patient, criterion["text"])
     if scale:
         return _result(
@@ -322,7 +341,7 @@ async def match_batch(patient: str, crits: list[dict]) -> list[dict]:
         results[i]["via"] = "single-fallback"
 
     await asyncio.gather(*(single(i) for i in fallback))
-    return results  # type: ignore[return-value]
+    return [cap_cns(patient, c, r) for c, r in zip(crits, results)]  # type: ignore[arg-type]
 
 
 def chunks(indices: list[int], size: int) -> list[list[int]]:
@@ -340,6 +359,11 @@ def chunks(indices: list[int], size: int) -> list[list[int]]:
 
 
 async def match_criterion(patient: str, criterion: dict) -> dict:
+    """Match one criterion (single call, second pass if low confidence), then the CNS cap."""
+    return cap_cns(patient, criterion, await _match_one(patient, criterion))
+
+
+async def _match_one(patient: str, criterion: dict) -> dict:
     """First pass with default reasoning; low-confidence answers get one second
     pass with higher reasoning effort. If the passes disagree, the verdict is
     "unknown" with a question (see combine_passes)."""
