@@ -3,7 +3,11 @@
     .venv/bin/python scripts/eval.py
 
 Fill the my_label column with pass / fail / unknown (p / f / u also work) for
-the patient in eval/patient.txt. Rows without a label are skipped. The script
+the patient in eval/patient.txt. Rows without a label are skipped. A criterion
+for a cohort the patient is clearly not in is labelled "pass": the app reports
+"not applicable" as a pass. Optional columns label_reason and label_confidence
+(high / low) are shown next to disagreements, and agreement is also reported
+separately for high- and low-confidence labels. The script
 runs the current matcher on every labelled criterion (one model call each, plus
 any second passes), then prints accuracy, a confusion table and every
 disagreement. The app's answers are saved to eval/last_run.json.
@@ -84,6 +88,11 @@ def report(rows: list[dict], results: list[dict]) -> tuple[int, list[dict]]:
     errors = sum(a["model"] == "error" for a in results)
     print(f"\nLabelled rows: {len(rows)}   agreement: {agree}/{len(rows)} = {agree / len(rows):.1%}"
           + (f"   (model errors: {errors})" if errors else ""))
+    for conf in ("high", "low"):
+        pairs = [(r, a) for r, a in zip(rows, results) if (r.get("label_confidence") or "").strip().lower() == conf]
+        if pairs:
+            hit = sum(r["label"] == a["verdict"] for r, a in pairs)
+            print(f"  on your {conf}-confidence labels: {hit}/{len(pairs)}")
 
     confusion = Counter((r["label"], a["verdict"]) for r, a in zip(rows, results))
     print("\nrows = your label, columns = app verdict")
@@ -104,13 +113,17 @@ def report(rows: list[dict], results: list[dict]) -> tuple[int, list[dict]]:
             f"1st {a['first_pass']['model']} ({a['first_pass']['verdict']})"
             + (f", 2nd {second['model']} ({second['verdict']})" if second.get("model") else ""))
         print(f"\n#{r['id']} {r['nct_id']} [{r['type']}] {r['criterion']}")
-        print(f"   you: {r['label']}   app: {a['verdict']}   ({models})")
+        conf = (r.get("label_confidence") or "").strip()
+        print(f"   you: {r['label']}{f' ({conf} confidence)' if conf else ''}   app: {a['verdict']}   ({models})")
+        if r.get("label_reason"):
+            print(f"   your reason: {r['label_reason']}")
         print(f"   app reason: {a['reason']}")
         if r.get("notes"):
             print(f"   your notes: {r['notes']}")
 
     out = [{"id": r["id"], "nct_id": r["nct_id"], "type": r["type"], "criterion": r["criterion"],
-            "my_label": r["label"], **a} for r, a in zip(rows, results)]
+            "my_label": r["label"], "label_reason": r.get("label_reason", ""),
+            "label_confidence": r.get("label_confidence", ""), **a} for r, a in zip(rows, results)]
     return agree, out
 
 
