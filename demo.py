@@ -62,8 +62,9 @@ def cap_reached() -> bool:
     return PUBLIC_DEMO and llm.spent_today() >= DEMO_DAILY_CAP_USD
 
 
-def require_live(request: Request, needs_run_slot: bool = False) -> None:
-    """Raise unless this request may use the model. No-op outside demo mode."""
+def check_passcode(request: Request) -> None:
+    """Raise unless the X-Demo-Passcode header matches. No-op outside demo mode.
+    Wrong attempts are rate-limited per address, same as for live runs."""
     if not PUBLIC_DEMO:
         return
     if not DEMO_PASSCODE:
@@ -78,7 +79,12 @@ def require_live(request: Request, needs_run_slot: bool = False) -> None:
     if not hmac.compare_digest(given.encode(), DEMO_PASSCODE.encode()):
         attempts.append(time.time())
         raise _deny(403, "passcode", "Wrong or missing passcode.")
-    if cap_reached():
+
+
+def require_live(request: Request, needs_run_slot: bool = False) -> None:
+    """Raise unless this request may use the model. No-op outside demo mode."""
+    check_passcode(request)
+    if PUBLIC_DEMO and cap_reached():
         raise _deny(429, "daily_cap", "Today's budget for live runs is used up.")
     if needs_run_slot and run_slot_taken():
         raise _deny(409, "busy", "Another live run is in progress.")

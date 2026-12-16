@@ -74,7 +74,11 @@ Set `PUBLIC_DEMO=1` to run the app as a public demo (off by default):
 Visitors can watch the committed example runs in `demo_runs/` without a
 passcode. Running live, finding top questions and applying answers all call
 the model, so they need the passcode. Only one live run can stream at a
-time, and runs recorded on the server are not listed publicly. The spend
+time, and runs recorded on the server are not listed publicly. After a live
+run the page offers "Download this run (JSON)"
+(`GET /runs/download?name=...`, passcode-protected in demo mode): put the
+file in `demo_runs/` to make it replayable for visitors. The stats bar also
+shows each run's model cost (from Fireworks `usage.cost`). The spend
 counter lives in memory and resets on restart, so also set a spending limit
 on the Fireworks account. To re-record the example runs (about $1.50):
 `scripts/record_demo_runs.py`.
