@@ -50,11 +50,26 @@ def test_karnofsky_gt_80_verdict_is_unknown_with_question():
 @live
 def test_unit_mismatch_live_is_unknown():
     r = asyncio.run(match_criterion(PATIENT, {"type": "inclusion", "text": "Serum creatinine <= 1.5 mg/dL"}))
+    assert r["model"] != "error", r  # a model error also yields "unknown"; don't count it as a pass
     assert r["verdict"] == "unknown", r
     assert r["question"]
 
 
-@live
-def test_uln_mismatch_live_is_unknown():
+def test_uln_criterion_without_patient_uln_is_unknown():
     r = asyncio.run(match_criterion(PATIENT, {"type": "inclusion", "text": "AST <= 2.5 x upper limit of normal (ULN)"}))
     assert r["verdict"] == "unknown", r
+    assert r["model"] == "rule:unit-mismatch"
+
+
+def test_uln_guard_off_when_patient_gives_uln():
+    from matcher import uln_mismatch
+    assert not uln_mismatch(PATIENT + " AST 0.7 x ULN.", "AST <= 2.5 x ULN")
+
+
+@live
+def test_matched_criterion_reports_first_pass_model():
+    r = asyncio.run(match_criterion(PATIENT, {"type": "inclusion", "text": "ECOG performance status 0-1"}))
+    assert r["model"] != "error", r
+    assert r["verdict"] == "pass"
+    assert r["first_pass"]["model"]
+    assert r["confidence"] in ("high", "low")

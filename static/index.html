@@ -152,6 +152,15 @@ function renderGrid() {
   });
 }
 
+function modelCell(r) {
+  const f = r.first_pass, s = r.second_pass;
+  if (!f) return esc(r.model);  // rule-based or error
+  let html = `<div>1st: ${esc(f.model)}<br><span class="v ${f.verdict}">${f.verdict}</span> · ${esc(f.confidence)} conf.</div>`;
+  if (s && s.error) html += `<div style="margin-top:4px">2nd: failed (${esc(s.error)})</div>`;
+  else if (s) html += `<div style="margin-top:4px" title="${esc(f.reason)}">2nd (high effort): ${esc(s.model)}<br><span class="v ${s.verdict}">${s.verdict}</span>${r.changed ? ' <b style="color:#bf8700">changed</b>' : " same"}</div>`;
+  return html;
+}
+
 function renderDetail() {
   const t = trials[selected];
   if (!t) return;
@@ -160,14 +169,14 @@ function renderDetail() {
     return `<tr><td>${ci+1}</td><td>${esc(c.type)}</td><td>${esc(c.text)}</td>
       <td>${r ? `<span class="v ${r.verdict}">${r.verdict}</span>${r.not_applicable ? '<div class="model">not applicable</div>' : ""}` : "..."}</td>
       <td>${r ? esc(r.reason) + (r.question ? `<div class="q">Ask: ${esc(r.question)}</div>` : "") : ""}</td>
-      <td class="model">${r ? esc(r.model) : ""}</td></tr>`;
+      <td class="model">${r ? modelCell(r) : ""}</td></tr>`;
   }).join("");
   const qs = Object.values(t.results).filter(r => r && r.verdict === "unknown" && r.question);
   $("detail").innerHTML = `<h2>${esc(t.title)}</h2>
     <div class="meta"><a href="${esc(t.url)}" target="_blank" rel="noopener">${esc(t.nct_id)}</a> · ${esc(t.phase)}
       ${t.score ? ` · <b>${esc(t.score.status)}</b> · ${t.score.pass} pass / ${t.score.fail} fail / ${t.score.unknown} unknown` : ""}</div>
     ${qs.length ? `<b>Questions for the unknowns (${qs.length})</b><ul class="questions">${qs.map(r => `<li>${esc(r.question)}</li>`).join("")}</ul><br>` : ""}
-    <table><tr><th>#</th><th>Type</th><th>Criterion</th><th>Verdict</th><th>Reason</th><th>Model</th></tr>${rows}</table>`;
+    <table><tr><th>#</th><th>Type</th><th>Criterion</th><th>Verdict</th><th>Reason</th><th>Model (1st / 2nd pass)</th></tr>${rows}</table>`;
 }
 
 let pending = false;
@@ -207,7 +216,9 @@ function handle(event, d) {
       const byId = Object.fromEntries(trials.map((t, i) => [t.nct_id, i]));
       order = d.ranking.map(s => { trials[byId[s.nct_id]].rank = s.rank; trials[byId[s.nct_id]].score = s; return byId[s.nct_id]; });
       const pe = d.ranking.filter(s => s.status === "possibly eligible").length;
-      $("status").textContent = `Done. ${pe} possibly eligible, ${d.ranking.length - pe} not eligible. Ranked by share of passes.`;
+      const sp = d.second_pass;
+      $("status").textContent = `Done. ${pe} possibly eligible, ${d.ranking.length - pe} not eligible. Ranked by share of passes.`
+        + (sp ? ` Second pass: ${sp.second_pass_runs} low-confidence criteria re-checked, ${sp.changed} changed.` : "");
       setTimeout(() => { trials.forEach(t => delete t.flash); schedule(); }, 2500);
       renderGrid(); break;
     }
