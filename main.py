@@ -1,24 +1,138 @@
-"""TrialSprint API: POST /run streams screening progress (SSE), GET /stats returns totals."""
+"""TrialSprint API.
+
+POST /run        streams screening progress (SSE)
+POST /questions  top merged questions for the unknowns of a run
+POST /answer     adds an answer to the patient summary and re-runs only the
+                 affected criteria (SSE)
+GET  /stats      totals since server start
+"""
 from __future__ import annotations
 
 import asyncio
 import json
 import time
+import uuid
+from collections import OrderedDict
+from dataclasses import dataclass, field
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 import llm
 from criteria import split_criteria
 from matcher import match_criterion
+from questions import group_questions
 from scoring import rank, score_trial
 from trials import fetch_trials
 
 STATIC = Path(__file__).resolve().parent / "static"
+TOP_QUESTIONS = 5
+MAX_RUNS_KEPT = 5
 app = FastAPI(title="TrialSprint")
 
+
+# ---------------------------------------------------------------- run state
+
+@dataclass
+class RunState:
+    id: str
+    patient: str
+    condition: str
+    trials: list[dict] = field(default_factory=list)
+    criteria: list[list[dict]] = field(default_factory=list)
+    results: list[list[dict | None]] = field(default_factory=list)
+    stats: llm.Stats = field(default_factory=llm.Stats)
+    elapsed: float = 0.0
+    checked: int = 0
+    groups: dict[str, dict] = field(default_factory=dict)
+
+    def score(self, ti: int) -> dict:
+        rows = [{"criterion": c, **r} for c, r in zip(self.criteria[ti], self.results[ti]) if r]
+        return score_trial(self.trials[ti], rows)
+
+    def ranking(self) -> list[dict]:
+        return rank([self.score(i) for i in range(len(self.trials))])
+
+
+RUNS: OrderedDict[str, RunState] = OrderedDict()
+
+
+def get_run(run_id: str) -> RunState:
+    if run_id not in RUNS:
+        raise HTTPException(404, "Unknown run_id (the server keeps the last few runs in memory).")
+    return RUNS[run_id]
+
+
+def sse(event: str, data: dict) -> str:
+    return f"event: {event}\ndata: {json.dumps(data)}\n\n"
+
+
+async def stream(state: RunState, work):
+    """Run `work(q)` and stream whatever it puts on the queue as SSE, then a ranking."""
+    q: asyncio.Queue = asyncio.Queue()
+    started = time.perf_counter()
+    token = llm.current_run_stats.set(state.stats)  # tasks created below inherit this
+
+    def payload() -> dict:
+        d = state.stats.to_dict()
+        d["elapsed_s"] = round(state.elapsed + time.perf_counter() - started, 1)
+        d["criteria_checked"] = state.checked
+        return d
+
+    async def runner():
+        try:
+            await work(q)
+        except Exception as exc:  # noqa: BLE001
+            await q.put(("error", {"message": f"{type(exc).__name__}: {exc}"}))
+        finally:
+            await q.put((None, None))
+
+    task = asyncio.create_task(runner())
+    try:
+        while True:
+            event, data = await q.get()
+            if event is None:
+                break
+            data["stats"] = payload()
+            yield sse(event, data)
+        took = time.perf_counter() - started
+        state.elapsed += took
+        llm.GLOBAL_STATS.total_time += took
+        started = time.perf_counter()  # payload() reads this; avoid counting `took` twice
+        if state.trials:
+            yield sse("done", {"ranking": state.ranking(), "stats": payload()})
+    finally:
+        task.cancel()  # client disconnected: stop outstanding work
+        try:
+            llm.current_run_stats.reset(token)
+        except ValueError:
+            pass
+
+
+async def check(state: RunState, ti: int, ci: int, q: asyncio.Queue) -> None:
+    r = await match_criterion(state.patient, state.criteria[ti][ci])
+    state.results[ti][ci] = r
+    state.checked += 1
+    await q.put(("criterion", {"trial": ti, "index": ci, **r}))
+
+
+async def screen_trial(state: RunState, ti: int, q: asyncio.Queue) -> None:
+    trial = state.trials[ti]
+    try:
+        crits = await split_criteria(trial["nct_id"], trial["eligibility"])
+    except Exception as exc:  # noqa: BLE001
+        crits = []
+        await q.put(("trial_error", {"trial": ti, "error": f"criteria split failed: {type(exc).__name__}"}))
+    state.criteria[ti] = crits
+    state.results[ti] = [None] * len(crits)
+    await q.put(("criteria", {"trial": ti, "criteria": crits}))
+    await asyncio.gather(*(check(state, ti, ci, q) for ci in range(len(crits))))
+    await q.put(("trial_done", {"trial": ti, "score": state.score(ti)}))
+
+
+# ---------------------------------------------------------------- endpoints
 
 class RunRequest(BaseModel):
     patient: str = Field(..., min_length=10)
@@ -26,91 +140,98 @@ class RunRequest(BaseModel):
     max_trials: int = Field(25, ge=1, le=100)
 
 
-def sse(event: str, data: dict) -> str:
-    return f"event: {event}\ndata: {json.dumps(data)}\n\n"
-
-
-async def screen_trial(idx: int, trial: dict, patient: str, q: asyncio.Queue) -> dict:
-    try:
-        crits = await split_criteria(trial["nct_id"], trial["eligibility"])
-    except Exception as exc:  # noqa: BLE001
-        crits = []
-        await q.put(("trial_error", {"trial": idx, "error": f"criteria split failed: {type(exc).__name__}"}))
-    await q.put(("criteria", {"trial": idx, "criteria": crits}))
-
-    results: list[dict | None] = [None] * len(crits)
-
-    async def one(ci: int, crit: dict) -> None:
-        r = await match_criterion(patient, crit)
-        results[ci] = {"criterion": crit, **r}
-        await q.put(("criterion", {"trial": idx, "index": ci, **r}))
-
-    await asyncio.gather(*(one(ci, c) for ci, c in enumerate(crits)))
-    score = score_trial(trial, [r for r in results if r])
-    await q.put(("trial_done", {"trial": idx, "score": score}))
-    return score
-
-
-async def run_stream(req: RunRequest):
-    started = time.perf_counter()
-    run_stats = llm.Stats()
-    token = llm.current_run_stats.set(run_stats)  # tasks created below inherit this
-    q: asyncio.Queue = asyncio.Queue()
-    tasks: list[asyncio.Task] = []
-    criteria_done = 0
-
-    def stats_payload() -> dict:
-        d = run_stats.to_dict()
-        d["elapsed_s"] = round(time.perf_counter() - started, 1)
-        d["criteria_checked"] = criteria_done
-        return d
-
-    try:
-        yield sse("status", {"message": f"Fetching recruiting trials for '{req.condition}'..."})
-        try:
-            trials, cached = await fetch_trials(req.condition, req.max_trials)
-        except Exception as exc:  # noqa: BLE001
-            yield sse("error", {"message": f"Could not fetch trials: {exc}"})
-            return
-        yield sse("trials", {
-            "cached": cached,
-            "trials": [{k: t[k] for k in ("nct_id", "title", "phase", "url")} for t in trials],
-        })
-        if not trials:
-            yield sse("done", {"ranking": [], "stats": stats_payload()})
-            return
-
-        tasks = [asyncio.create_task(screen_trial(i, t, req.patient, q)) for i, t in enumerate(trials)]
-        gather = asyncio.gather(*tasks)
-        trials_done = 0
-        while trials_done < len(trials):
-            event, data = await q.get()
-            if event == "criterion":
-                criteria_done += 1
-            elif event == "trial_done":
-                trials_done += 1
-            data["stats"] = stats_payload()
-            yield sse(event, data)
-        scores = await gather
-        llm.GLOBAL_STATS.runs += 1
-        llm.GLOBAL_STATS.total_time += time.perf_counter() - started
-        yield sse("done", {"ranking": rank(list(scores)), "stats": stats_payload()})
-    finally:
-        for t in tasks:
-            t.cancel()  # client disconnected or run finished: stop outstanding work
-        try:
-            llm.current_run_stats.reset(token)
-        except ValueError:
-            pass  # generator finalized in a different context
-
-
 @app.post("/run")
 async def run(req: RunRequest):
-    return StreamingResponse(
-        run_stream(req),
-        media_type="text/event-stream",
-        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
-    )
+    state = RunState(id=uuid.uuid4().hex[:12], patient=req.patient, condition=req.condition)
+    RUNS[state.id] = state
+    while len(RUNS) > MAX_RUNS_KEPT:
+        RUNS.popitem(last=False)
+
+    async def work(q: asyncio.Queue):
+        await q.put(("status", {"message": f"Fetching recruiting trials for '{req.condition}'..."}))
+        trials, cached = await fetch_trials(req.condition, req.max_trials)
+        state.trials = trials
+        state.criteria = [[] for _ in trials]
+        state.results = [[] for _ in trials]
+        await q.put(("trials", {
+            "run_id": state.id,
+            "cached": cached,
+            "trials": [{k: t[k] for k in ("nct_id", "title", "phase", "url")} for t in trials],
+        }))
+        await asyncio.gather(*(screen_trial(state, i, q) for i in range(len(trials))))
+        llm.GLOBAL_STATS.runs += 1
+
+    return StreamingResponse(stream(state, work), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+class QuestionsRequest(BaseModel):
+    run_id: str
+
+
+@app.post("/questions")
+async def top_questions(req: QuestionsRequest):
+    """Merge the unknowns' questions across still-possible trials; return the top 5."""
+    state = get_run(req.run_id)
+    items: list[tuple[int, int]] = []
+    texts: list[str] = []
+    for ti in range(len(state.trials)):
+        if state.score(ti)["fail"]:
+            continue  # answering cannot help a trial that already failed
+        for ci, r in enumerate(state.results[ti]):
+            if r and r["verdict"] == "unknown" and r["question"]:
+                items.append((ti, ci))
+                texts.append(r["question"])
+
+    token = llm.current_run_stats.set(state.stats)
+    try:
+        groups = await group_questions(texts)
+    finally:
+        llm.current_run_stats.reset(token)
+
+    groups.sort(key=lambda g: (-len(g["ids"]), g["question"]))
+    state.groups = {}
+    out = []
+    for g in groups[:TOP_QUESTIONS]:
+        gid = uuid.uuid4().hex[:8]
+        members = [items[i] for i in g["ids"]]
+        state.groups[gid] = {"question": g["question"], "members": members}
+        out.append({
+            "id": gid,
+            "question": g["question"],
+            "count": len(members),
+            "trials": len({ti for ti, _ in members}),
+            "examples": [texts[i] for i in g["ids"][:3]],
+        })
+    return {"questions": out, "unknowns_considered": len(texts)}
+
+
+class AnswerRequest(BaseModel):
+    run_id: str
+    question_id: str
+    answer: str = Field(..., min_length=1)
+
+
+@app.post("/answer")
+async def answer(req: AnswerRequest):
+    state = get_run(req.run_id)
+    group = state.groups.get(req.question_id)
+    if not group:
+        raise HTTPException(404, "Unknown question_id; refresh the top questions.")
+
+    async def work(q: asyncio.Queue):
+        state.patient += f"\nAdditional information - {group['question']} Answer: {req.answer.strip()}"
+        await q.put(("patient", {"patient": state.patient}))
+        members = group["members"]
+        await q.put(("recheck", {"items": members,
+                                 "message": f"Re-checking {len(members)} criteria with the new answer..."}))
+        await asyncio.gather(*(check(state, ti, ci, q) for ti, ci in members))
+        for ti in sorted({ti for ti, _ in members}):
+            await q.put(("trial_done", {"trial": ti, "score": state.score(ti)}))
+        state.groups.pop(req.question_id, None)
+
+    return StreamingResponse(stream(state, work), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
 @app.get("/stats")

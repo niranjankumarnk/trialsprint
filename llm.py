@@ -24,8 +24,9 @@ load_dotenv(Path(__file__).resolve().parent / ".env")
 
 BASE_URL = "https://api.fireworks.ai/inference/v1"
 MODEL = "auto"
-MAX_CONCURRENCY = 20
+MAX_CONCURRENCY = int(os.getenv("TRIALSPRINT_CONCURRENCY", "20"))
 MAX_RETRIES = 6
+DEFAULT_TIMEOUT = 60.0  # seconds; a hung call is retried instead of stalling a run
 
 
 @dataclass
@@ -38,20 +39,29 @@ class Stats:
     completion_tokens: int = 0
     total_time: float = 0.0  # wall-clock seconds of finished runs
     runs: int = 0
+    latencies: list = field(default_factory=list)
+    rate_limited: int = 0  # 429 responses (each was retried with backoff)
+    timeouts: int = 0
 
     def record(self, model: str, latency: float, prompt_tokens: int, completion_tokens: int) -> None:
         self.calls += 1
         self.per_model[model] += 1
         self.latency_total += latency
+        self.latencies.append(latency)
         self.prompt_tokens += prompt_tokens
         self.completion_tokens += completion_tokens
 
     def to_dict(self) -> dict:
+        lat = sorted(self.latencies)
         return {
             "calls": self.calls,
             "errors": self.errors,
+            "rate_limited": self.rate_limited,
+            "timeouts": self.timeouts,
             "calls_per_model": dict(self.per_model.most_common()),
             "avg_latency_s": round(self.latency_total / self.calls, 3) if self.calls else 0.0,
+            "p95_latency_s": round(lat[int(len(lat) * 0.95)], 2) if lat else 0.0,
+            "max_latency_s": round(lat[-1], 2) if lat else 0.0,
             "tokens": {
                 "prompt": self.prompt_tokens,
                 "completion": self.completion_tokens,
@@ -76,8 +86,21 @@ def client() -> AsyncOpenAI:
         if not key:
             raise RuntimeError("FIREWORKS_API_KEY is not set (see .env.example)")
         # We do our own retries so backoff is visible and consistent.
-        _client = AsyncOpenAI(base_url=BASE_URL, api_key=key, max_retries=0, timeout=120)
+        _client = AsyncOpenAI(base_url=BASE_URL, api_key=key, max_retries=0, timeout=DEFAULT_TIMEOUT)
     return _client
+
+
+def set_concurrency(n: int) -> None:
+    """Change the max number of simultaneous model calls (call between runs)."""
+    global _sem, MAX_CONCURRENCY
+    MAX_CONCURRENCY = n
+    _sem = asyncio.Semaphore(n)
+
+
+def _count(stats_list, attr: str) -> None:
+    for s in stats_list:
+        if s is not None:
+            setattr(s, attr, getattr(s, attr) + 1)
 
 
 def _retryable(exc: Exception) -> bool:
@@ -91,6 +114,7 @@ async def chat(
     max_tokens: int = 1024,
     temperature: float = 0.0,
     reasoning_effort: str | None = None,
+    timeout: float | None = None,
 ) -> tuple[str, str]:
     """Send one chat completion. Returns (text, model_that_answered).
 
@@ -98,16 +122,19 @@ async def chat(
     budget on hidden reasoning for mechanical tasks.
     """
     run_stats = current_run_stats.get()
+    both = (GLOBAL_STATS, run_stats)
     extra = {"reasoning_effort": reasoning_effort} if reasoning_effort else {}
     for attempt in range(MAX_RETRIES):
+        sem = _sem
         try:
-            async with _sem:
+            async with sem:
                 start = time.perf_counter()
                 resp = await client().chat.completions.create(
                     model=MODEL,
                     messages=messages,
                     max_tokens=max_tokens,
                     temperature=temperature,
+                    timeout=timeout or DEFAULT_TIMEOUT,
                     **extra,
                 )
                 latency = time.perf_counter() - start
@@ -115,17 +142,17 @@ async def chat(
             if extra:  # routed model may not accept reasoning_effort: retry without it
                 extra = {}
                 continue
-            GLOBAL_STATS.errors += 1
-            if run_stats:
-                run_stats.errors += 1
+            _count(both, "errors")
             raise
         except Exception as exc:  # noqa: BLE001
+            if isinstance(exc, openai.RateLimitError):
+                _count(both, "rate_limited")
+            elif isinstance(exc, openai.APITimeoutError):
+                _count(both, "timeouts")
             if _retryable(exc) and attempt < MAX_RETRIES - 1:
                 await asyncio.sleep(min(30, 2 ** attempt) + random.uniform(0, 1))
                 continue
-            GLOBAL_STATS.errors += 1
-            if run_stats:
-                run_stats.errors += 1
+            _count(both, "errors")
             raise
         usage = resp.usage
         pt = usage.prompt_tokens if usage else 0
