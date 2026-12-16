@@ -27,7 +27,7 @@ import matcher
 from criteria import split_criteria
 from matcher import chunks, match_batch, match_criterion, second_pass_report
 from questions import group_questions
-from scoring import rank, score_trial
+from scoring import rank, score_trial, tier_counts
 from trials import fetch_trials, prefilter
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
@@ -110,6 +110,7 @@ class Recorder:
             "total_s": round(total_s, 1),
             "first_result_s": self.first_result_s,
             "possibly_eligible": sum(r["status"] == "possibly eligible" for r in ranking),
+            "tiers": tier_counts(ranking),
             "stats": stats,
             "second_pass": second_pass_report(state.all_results()),
         })
@@ -157,7 +158,8 @@ async def stream(state: RunState, work, recorder: Recorder | None = None):
         llm.GLOBAL_STATS.total_time += took
         started = time.perf_counter()  # payload() reads this; avoid counting `took` twice
         if state.trials:
-            done = {"ranking": state.ranking(), "stats": payload(),
+            ranking = state.ranking()
+            done = {"ranking": ranking, "tiers": tier_counts(ranking), "stats": payload(),
                     "second_pass": second_pass_report(state.all_results())}
             if recorder:
                 recorder.add("done", done, took)
@@ -369,7 +371,7 @@ async def saved_runs():
             continue
         out.append({"name": path.name, **{k: meta.get(k) for k in (
             "saved_at", "condition", "mode", "trials", "criteria_checked", "total_s",
-            "first_result_s", "possibly_eligible")}})
+            "first_result_s", "possibly_eligible", "tiers")}})
     return {"runs": out}
 
 
@@ -415,8 +417,14 @@ async def replay(req: ReplayRequest):
                     k: v for k, v in data.items() if k not in ("trial", "index", "stats")}
                 if data.get("verdict") != "skipped":
                     state.checked += 1
+            elif event == "trial_done":
+                data["score"] = state.score(data["trial"])  # re-scored with the current rules
             elif event == "done":
+                data["ranking"] = state.ranking()
+                data["tiers"] = tier_counts(data["ranking"])
                 data["replayed_from"] = path.name
+                data["original"] = {k: meta.get(k) for k in ("saved_at", "total_s", "first_result_s", "trials",
+                                                              "criteria_checked", "mode", "stats")}
             if "stats" in data:
                 last_stats = data["stats"]
             elif last_stats:

@@ -39,6 +39,10 @@
   .sq.excl { outline:1px solid #57606a; outline-offset:-1px; }
   .sq.flash { box-shadow:0 0 0 2px #0969da; }
   .badge { font-size:12px; text-align:right; } .badge.ne { color:var(--fail); } .badge.pe { color:var(--pass); }
+  .badge.strong { color:var(--pass); font-weight:700; } .badge.need { color:#9a6700; }
+  #tierbar { display:none; gap:8px; flex-wrap:wrap; margin-bottom:8px; }
+  .tier { padding:2px 10px; border-radius:12px; font-size:13px; font-weight:600; }
+  .tier.strong { background:#dafbe1; color:#116329; } .tier.need { background:#fff8c5; color:#7d4e00; } .tier.ne { background:#ffebe9; color:#a40e26; }
   #detail h2 { margin:0 0 2px; font-size:16px; } #detail .meta { color:var(--muted); margin-bottom:10px; }
   table { width:100%; border-collapse:collapse; font-size:13px; }
   th, td { text-align:left; vertical-align:top; padding:6px; border-top:1px solid #eef1f4; }
@@ -120,6 +124,7 @@ City: Boston, Massachusetts, USA.</textarea>
         <div class="stat"><b id="s-calls">0</b><span>model calls</span></div>
         <div id="models"></div>
       </div>
+      <div id="tierbar"></div>
       <div id="status">Press Run to start.</div>
       <div class="legend">
         <i style="background:var(--pass)"></i>pass <i style="background:var(--fail)"></i>fail
@@ -152,8 +157,11 @@ function renderStats(s) {
 function badgeFor(t) {
   if (t.error && !t.score) return ["", esc(t.error)];
   if (!t.score) return ["", t.criteria ? "screening..." : "splitting criteria..."];
-  if (t.score.status === "not eligible") return ["ne", `not eligible (${t.score.fail} fail${t.score.skipped ? `, ${t.score.skipped} skipped` : ""})`];
-  return ["pe", `${Math.round(t.score.pass_share*100)}% pass, ${t.score.unknown} unknown`];
+  const s = t.score, stats = `${Math.round(s.pass_share*100)}% pass, ${s.unknown} unknown`;
+  if (s.status === "not eligible") return ["ne", `not eligible (${s.fail} fail${s.skipped ? `, ${s.skipped} skipped` : ""})`];
+  if (s.tier === "strong match") return ["strong", `Strong match<br>${stats}`];
+  if (s.tier === "needs more information") return ["need", `Needs more information<br>${stats}`];
+  return ["pe", stats];
 }
 
 function renderGrid() {
@@ -201,7 +209,7 @@ function renderDetail() {
   const qs = Object.values(t.results).filter(r => r && r.verdict === "unknown" && r.question);
   $("detail").innerHTML = `<h2>${esc(t.title)}</h2>
     <div class="meta"><a href="${esc(t.url)}" target="_blank" rel="noopener">${esc(t.nct_id)}</a> · ${esc(t.phase)}
-      ${t.score ? ` · <b>${esc(t.score.status)}</b> · ${t.score.pass} pass / ${t.score.fail} fail / ${t.score.unknown} unknown` : ""}</div>
+      ${t.score ? ` · <b>${esc(t.score.tier || t.score.status)}</b> · ${t.score.pass} pass / ${t.score.fail} fail / ${t.score.unknown} unknown` : ""}</div>
     ${qs.length ? `<b>Questions for the unknowns (${qs.length})</b><ul class="questions">${qs.map(r => `<li>${esc(r.question)}</li>`).join("")}</ul><br>` : ""}
     <table><tr><th>#</th><th>Type</th><th>Criterion</th><th>Verdict</th><th>Reason</th><th>Model (1st / 2nd pass)</th></tr>${rows}</table>`;
 }
@@ -248,9 +256,13 @@ function handle(event, d) {
     case "done": {
       const byId = Object.fromEntries(trials.map((t, i) => [t.nct_id, i]));
       order = d.ranking.map(s => { trials[byId[s.nct_id]].rank = s.rank; trials[byId[s.nct_id]].score = s; return byId[s.nct_id]; });
-      const pe = d.ranking.filter(s => s.status === "possibly eligible").length;
+      const tc = d.tiers || {};
+      $("tierbar").style.display = "flex";
+      $("tierbar").innerHTML = `<span class="tier strong">${tc["strong match"] ?? 0} strong match${tc["strong match"] === 1 ? "" : "es"}</span>`
+        + `<span class="tier need">${tc["needs more information"] ?? 0} need more information</span>`
+        + `<span class="tier ne">${tc["not eligible"] ?? 0} not eligible</span>`;
       const sp = d.second_pass;
-      $("status").textContent = `${prefilterMsg} Done. ${pe} possibly eligible, ${d.ranking.length - pe} not eligible. Ranked by share of passes.`
+      $("status").textContent = `${prefilterMsg} Done. Strong matches first (no fails, few unknowns), then trials that need more information.`
         + (sp ? ` Second pass: ${sp.second_pass_runs} low-confidence criteria re-checked, ${sp.disagreed_set_to_unknown} disagreed (set to unknown).` : "");
       if (d.saved_as) { $("status").textContent += ` Saved for replay as ${d.saved_as}.`; loadSaved(); }
       if (d.replayed_from) $("status").textContent = `Replayed ${d.replayed_from}. ` + $("status").textContent;
@@ -325,6 +337,7 @@ async function loadQuestions() {
 
 function resetView() {
   trials = []; order = []; selected = null; runId = null; prefilterMsg = ""; renderGrid();
+  $("tierbar").style.display = "none";
   $("tqlist").innerHTML = "";
   $("detail").innerHTML = '<span style="color:var(--muted)">Click a trial to see every criterion.</span>';
   ["s-trials","s-total","s-crit","s-calls"].forEach(id => $(id).textContent = "0"); $("models").innerHTML = "";
@@ -344,7 +357,7 @@ async function loadSaved() {
   try {
     const d = await fetch("/runs").then(r => r.json());
     $("saved").innerHTML = d.runs.length
-      ? d.runs.map(r => `<option value="${esc(r.name)}">${esc(r.saved_at)}: ${r.trials} trials, ${esc(r.mode)}, ${r.total_s}s, ${r.possibly_eligible} possibly eligible</option>`).join("")
+      ? d.runs.map(r => `<option value="${esc(r.name)}">${esc(r.saved_at)}: ${r.trials} trials, ${esc(r.mode)}, ${r.total_s}s, ${r.tiers ? r.tiers["strong match"] + " strong" : r.possibly_eligible + " possibly eligible"}</option>`).join("")
       : '<option value="">No saved runs yet</option>';
   } catch (e) { /* replay list is optional */ }
 }
