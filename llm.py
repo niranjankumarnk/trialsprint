@@ -84,6 +84,12 @@ class Stats:
 
 
 GLOBAL_STATS = Stats()
+DAILY_COST: Counter = Counter()  # USD per UTC day, every model call (used by the demo cap)
+
+
+def spent_today() -> float:
+    return DAILY_COST[time.strftime("%Y-%m-%d", time.gmtime())]
+
 current_run_stats: contextvars.ContextVar[Stats | None] = contextvars.ContextVar("run_stats", default=None)
 
 _client: AsyncOpenAI | None = None
@@ -188,6 +194,7 @@ async def chat(
         pt = usage.prompt_tokens if usage else 0
         ct = usage.completion_tokens if usage else 0
         cost = float(getattr(usage, "cost", 0) or 0) if usage else 0.0
+        DAILY_COST[time.strftime("%Y-%m-%d", time.gmtime())] += cost
         model = resp.model or "unknown"
         for s in (GLOBAL_STATS, run_stats):
             if s is not None:
