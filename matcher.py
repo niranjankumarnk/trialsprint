@@ -116,6 +116,7 @@ def _result(verdict, reason, question, model, not_applicable=False, confidence="
         "confidence": confidence,
         "first_pass": None,
         "second_pass": None,
+        "passes": None,  # "agreed" / "disagreed" when a second pass ran
         "changed": False,
     }
 
@@ -150,7 +151,8 @@ def _summary(r: dict) -> dict:
 
 async def match_criterion(patient: str, criterion: dict) -> dict:
     """First pass with default reasoning; low-confidence answers get one second
-    pass with higher reasoning effort, whose verdict is final."""
+    pass with higher reasoning effort. If the passes disagree, the verdict is
+    "unknown" with a question (see combine_passes)."""
     scale = scale_mismatch(patient, criterion["text"])
     if scale:
         return _result(
@@ -187,15 +189,36 @@ async def match_criterion(patient: str, criterion: dict) -> dict:
     except Exception as exc:  # noqa: BLE001
         first["second_pass"] = {"error": type(exc).__name__}
         return first
-    second["first_pass"] = first["first_pass"]
-    second["second_pass"] = _summary(second)
-    second["changed"] = second["verdict"] != first["verdict"]
+    return combine_passes(first, second, criterion)
+
+
+def combine_passes(first: dict, second: dict, criterion: dict) -> dict:
+    """Both passes must agree. If they disagree the verdict is "unknown" and the
+    criterion gets a question, rather than trusting either pass."""
+    agreed = first["verdict"] == second["verdict"]
+    if agreed:
+        out = dict(second)
+    else:
+        question = second.get("question") or first.get("question") or \
+            f"Can you confirm whether this applies to the patient: {criterion['text']}"
+        out = _result(
+            "unknown",
+            f"The two checks disagreed ({first['verdict']} vs {second['verdict']}), so this needs confirmation. "
+            f"First: {first['reason']} Second: {second['reason']}",
+            question,
+            second["model"],
+            confidence="low",
+        )
+    out["first_pass"] = _summary(first)
+    out["second_pass"] = _summary(second)
+    out["passes"] = "agreed" if agreed else "disagreed"
+    out["changed"] = out["verdict"] != first["verdict"]
     log.info(
-        "second pass | %s | 1st %s (%s) -> 2nd %s (%s)%s | %.70s",
+        "second pass | %s | 1st %s (%s) / 2nd %s (%s) -> %s | %.70s",
         criterion["type"], first["verdict"], first["model"], second["verdict"], second["model"],
-        " CHANGED" if second["changed"] else "", criterion["text"],
+        out["passes"].upper(), criterion["text"],
     )
-    return second
+    return out
 
 
 def second_pass_report(results: list[dict | None]) -> dict:
@@ -209,6 +232,8 @@ def second_pass_report(results: list[dict | None]) -> dict:
         "criteria": len(done),
         "second_pass_runs": len(second),
         "second_pass_errors": sum(1 for r in done if r.get("second_pass") and "error" in r["second_pass"]),
+        "agreed": sum(1 for r in second if r.get("passes") == "agreed"),
+        "disagreed_set_to_unknown": sum(1 for r in second if r.get("passes") == "disagreed"),
         "changed": len(changed),
         "changed_share": round(len(changed) / len(second), 3) if second else 0.0,
         "transitions": dict(Counter(f"{r['first_pass']['verdict']}->{r['verdict']}" for r in changed)),
