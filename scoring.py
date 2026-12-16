@@ -1,8 +1,9 @@
 """Rank trials from per-criterion verdicts.
 
 Tiers (shown in the page):
-  strong match            no fails, at most STRONG_MAX_UNKNOWN unknowns and a
-                          pass share of at least STRONG_MIN_PASS_SHARE
+  closest match           no fails, at most CLOSEST_MAX_UNKNOWN unknowns and a
+                          pass share of at least CLOSEST_MIN_PASS_SHARE
+                          (shown as "Closest matches"; called "strong match" before 2026-12-16)
   needs more information  no fails, but more unknowns or fewer passes
   not eligible            at least one fail
 `status` keeps the older two values ("possibly eligible" / "not eligible").
@@ -12,19 +13,19 @@ from __future__ import annotations
 import os
 
 # Proposed on the saved 294-trial run (median possibly-eligible trial: 10
-# unknowns): <=4 unknowns and >=40% passes gives 11 strong matches, 100 needing
+# unknowns): <=4 unknowns and >=40% passes gives 11 closest matches, 100 needing
 # more information, 183 not eligible.
-STRONG_MAX_UNKNOWN = int(os.getenv("TRIALSPRINT_STRONG_MAX_UNKNOWN", "4"))
-STRONG_MIN_PASS_SHARE = float(os.getenv("TRIALSPRINT_STRONG_MIN_PASS_SHARE", "0.4"))
+CLOSEST_MAX_UNKNOWN = int(os.getenv("TRIALSPRINT_CLOSEST_MAX_UNKNOWN", "4"))
+CLOSEST_MIN_PASS_SHARE = float(os.getenv("TRIALSPRINT_CLOSEST_MIN_PASS_SHARE", "0.4"))
 
-TIER_ORDER = {"strong match": 0, "needs more information": 1, "not eligible": 2, "no criteria": 3}
+TIER_ORDER = {"closest match": 0, "needs more information": 1, "not eligible": 2, "no criteria": 3}
 
 
 def tier(status: str, n_unknown: int, pass_share: float) -> str:
     if status != "possibly eligible":
         return status
-    if n_unknown <= STRONG_MAX_UNKNOWN and pass_share >= STRONG_MIN_PASS_SHARE:
-        return "strong match"
+    if n_unknown <= CLOSEST_MAX_UNKNOWN and pass_share >= CLOSEST_MIN_PASS_SHARE:
+        return "closest match"
     return "needs more information"
 
 
@@ -62,7 +63,7 @@ def score_trial(trial: dict, results: list[dict]) -> dict:
 
 
 def rank(scores: list[dict]) -> list[dict]:
-    """Strong matches first, then needs more information (each by pass share, then
+    """Closest matches first, then needs more information (each by pass share, then
     fewest unknowns), then not eligible."""
     def key(s: dict):
         return (TIER_ORDER.get(s.get("tier", s["status"]), 9), -s["pass_share"], s["unknown"], s["fail"])
@@ -74,7 +75,7 @@ def rank(scores: list[dict]) -> list[dict]:
 
 
 def tier_counts(scores: list[dict]) -> dict:
-    out = {t: 0 for t in ("strong match", "needs more information", "not eligible")}
+    out = {t: 0 for t in ("closest match", "needs more information", "not eligible")}
     for s in scores:
         if s.get("tier") in out:
             out[s["tier"]] += 1

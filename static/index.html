@@ -39,7 +39,7 @@
   .sq.excl { outline:1px solid #57606a; outline-offset:-1px; }
   .sq.flash { box-shadow:0 0 0 2px #0969da; }
   .badge { font-size:12px; text-align:right; } .badge.ne { color:var(--fail); } .badge.pe { color:var(--pass); }
-  .badge.strong { color:var(--pass); font-weight:700; } .badge.need { color:#9a6700; }
+  .badge.closest { color:var(--pass); font-weight:700; } .badge.need { color:#9a6700; }
   header .lead { max-width:980px; }
   .examples { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-bottom:10px; font-size:13px; color:var(--muted); }
   .examples .ex { padding:4px 8px; font:500 12px system-ui; color:var(--ink); background:#f6f8fa; border:1px solid var(--line); border-radius:14px; }
@@ -52,7 +52,7 @@
   #replaybanner .sub { font-weight:400; color:#6e4aa0; }
   #tierbar { display:none; gap:8px; flex-wrap:wrap; margin-bottom:8px; }
   .tier { padding:2px 10px; border-radius:12px; font-size:13px; font-weight:600; }
-  .tier.strong { background:#dafbe1; color:#116329; } .tier.need { background:#fff8c5; color:#7d4e00; } .tier.ne { background:#ffebe9; color:#a40e26; }
+  .tier.closest { background:#dafbe1; color:#116329; } .tier.need { background:#fff8c5; color:#7d4e00; } .tier.ne { background:#ffebe9; color:#a40e26; }
   #detail h2 { margin:0 0 2px; font-size:16px; } #detail .meta { color:var(--muted); margin-bottom:10px; }
   table { width:100%; border-collapse:collapse; font-size:13px; }
   th, td { text-align:left; vertical-align:top; padding:6px; border-top:1px solid #eef1f4; }
@@ -178,7 +178,7 @@ function badgeFor(t) {
   if (!t.score) return ["", t.criteria ? "screening..." : "splitting criteria..."];
   const s = t.score, stats = `${Math.round(s.pass_share*100)}% pass, ${s.unknown} unknown`;
   if (s.status === "not eligible") return ["ne", `not eligible (${s.fail} fail${s.skipped ? `, ${s.skipped} skipped` : ""})`];
-  if (s.tier === "strong match") return ["strong", `Strong match<br>${stats}`];
+  if (s.tier === "closest match") return ["closest", `Closest match<br>${stats}`];
   if (s.tier === "needs more information") return ["need", `Needs more information<br>${stats}`];
   return ["pe", stats];
 }
@@ -278,11 +278,11 @@ function handle(event, d) {
       order = d.ranking.map(s => { trials[byId[s.nct_id]].rank = s.rank; trials[byId[s.nct_id]].score = s; return byId[s.nct_id]; });
       const tc = d.tiers || {};
       $("tierbar").style.display = "flex";
-      $("tierbar").innerHTML = `<span class="tier strong">${tc["strong match"] ?? 0} strong match${tc["strong match"] === 1 ? "" : "es"}</span>`
-        + `<span class="tier need">${tc["needs more information"] ?? 0} need more information</span>`
-        + `<span class="tier ne">${tc["not eligible"] ?? 0} not eligible</span>`;
+      $("tierbar").innerHTML = `<span class="tier closest">Closest matches: ${tc["closest match"] ?? 0}</span>`
+        + `<span class="tier need">Needs more information: ${tc["needs more information"] ?? 0}</span>`
+        + `<span class="tier ne">Not eligible: ${tc["not eligible"] ?? 0}</span>`;
       const sp = d.second_pass;
-      $("status").textContent = `${prefilterMsg} Done. Strong matches first (no fails, few unknowns), then trials that need more information.`
+      $("status").textContent = `${prefilterMsg} Done. Closest matches first (no fails, few unknowns), then trials that need more information.`
         + (sp ? ` Second pass: ${sp.second_pass_runs} low-confidence criteria re-checked, ${sp.disagreed_set_to_unknown} disagreed (set to unknown).` : "");
       if (d.saved_as) { $("status").textContent += ` Saved for replay as ${d.saved_as}.`; loadSaved(); }
       if (d.replayed_from) $("status").textContent = `Replayed ${d.replayed_from}. ` + $("status").textContent;
@@ -411,7 +411,7 @@ async function loadSaved() {
   try {
     const d = await fetch("/runs").then(r => r.json());
     $("saved").innerHTML = d.runs.length
-      ? d.runs.map(r => `<option value="${esc(r.name)}">${esc(r.saved_at)}: ${r.trials} trials, ${esc(r.mode)}, ${r.total_s}s, ${r.tiers ? r.tiers["strong match"] + " strong" : r.possibly_eligible + " possibly eligible"}</option>`).join("")
+      ? d.runs.map(r => `<option value="${esc(r.name)}">${esc(r.saved_at)}: ${r.trials} trials, ${esc(r.mode)}, ${r.total_s}s, ${r.tiers ? (r.tiers["closest match"] ?? r.tiers["strong match"]) + " closest" : r.possibly_eligible + " possibly eligible"}</option>`).join("")
       : '<option value="">No saved runs yet</option>';
   } catch (e) { /* replay list is optional */ }
 }

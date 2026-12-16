@@ -33,10 +33,10 @@ count also fetches the registry). The trial count box goes up to 500; 300
 trials took 140 s batched ($2.23). The stats bar shows trials finished, checks
 per second and seconds elapsed live.
 
-Results come in three tiers, strong matches first:
+Results come in three tiers, closest matches first:
 
-- **Strong match**: no fails, at most 4 unknowns and at least 40% passes
-  (`TRIALSPRINT_STRONG_MAX_UNKNOWN`, `TRIALSPRINT_STRONG_MIN_PASS_SHARE`).
+- **Closest matches**: no fails, at most 4 unknowns and at least 40% passes
+  (`TRIALSPRINT_CLOSEST_MAX_UNKNOWN`, `TRIALSPRINT_CLOSEST_MIN_PASS_SHARE`).
 - **Needs more information**: no fails, but more unknowns or fewer passes.
 - **Not eligible**: at least one fail.
 
@@ -77,7 +77,7 @@ criteria are re-checked, live.
    verdict is `unknown` with a question; the detail view says "passes agreed"
    or "passes disagreed". Both passes (model, verdict, confidence) are kept
    and shown in the detail view.
-6. **Rank**: strong matches, then needs more information (each by share of
+6. **Rank**: closest matches, then needs more information (each by share of
    passes, then fewest unknowns), then not eligible.
 
 ### Rules the matcher enforces
