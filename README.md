@@ -26,9 +26,11 @@ cp .env.example .env             # then put your Fireworks key in .env
 ```
 
 Open http://localhost:8000 and press **Run**. The default run screens the
-pre-filled invented patient against 25 recruiting "non-small cell lung cancer"
-trials (about 30-60 seconds, depending on API latency). The trial count box
-goes up to 500; 300 trials took about 6 minutes at the default concurrency.
+pre-filled invented patient against 50 recruiting "non-small cell lung cancer"
+trials (about 35-60 seconds and $0.50, depending on API latency; the first run
+for a new trial count also fetches the registry). The trial count box goes up
+to 500; 300 trials took about 6 minutes single-call at concurrency 40. The
+stats bar shows trials finished, checks per second and seconds elapsed live.
 
 After a run, the **Top questions** panel lists the 5 questions that would
 resolve the most unknown criteria in still-possible trials. Type an answer and
@@ -44,11 +46,14 @@ criteria are re-checked, live.
 3. **Split** each trial's eligibility text into single criteria (cached).
 4. **Match** each criterion, **exclusions first**: if any exclusion fails, the
    trial is not eligible and its inclusion criteria are skipped (no calls).
+   Criteria of one trial are checked **in batches of up to 10 per call**
+   (env `TRIALSPRINT_BATCH`, `1` = one call per criterion). Any criterion whose
+   batch answer is missing or malformed is re-checked with a single call.
 5. **Second pass**: criteria the model answers with low confidence are
    re-checked once with `reasoning_effort="high"`. If the passes disagree, the
    verdict is `unknown` with a question; the detail view says "passes agreed"
-   or "passes disagreed". Both
-   passes (model, verdict, confidence) are kept and shown in the detail view.
+   or "passes disagreed". Both passes (model, verdict, confidence) are kept
+   and shown in the detail view.
 6. **Rank**: any fail means "not eligible"; otherwise by share of passes, then
    fewest unknowns.
 
@@ -80,13 +85,14 @@ criteria are re-checked, live.
 | `main.py` | API (below); keeps the last 5 runs in memory for questions/answers. |
 | `static/index.html` | Single page, no build step. |
 | `scripts/bench.py` | Concurrency benchmark; results in `bench/results.json`. |
+| `scripts/compare_batch.py` | Batched vs single-call on the same cached trials; results in `bench/batch_compare.json`. |
 
 ### API
 
 ```bash
 # stream a run (SSE: status, prefilter, trials, criteria, criterion, trial_done, done)
 curl -N -X POST localhost:8000/run -H 'Content-Type: application/json' \
-  -d '{"patient": "Invented: 62F, stage IV NSCLC, ECOG 1 ...", "condition": "non-small cell lung cancer", "max_trials": 25}'
+  -d '{"patient": "Invented: 62F, stage IV NSCLC, ECOG 1 ...", "condition": "non-small cell lung cancer", "max_trials": 50}'
 
 # top 5 merged questions for a run (run_id comes in the "trials" event)
 curl -X POST localhost:8000/questions -H 'Content-Type: application/json' -d '{"run_id": "..."}'
@@ -117,6 +123,24 @@ curl localhost:8000/stats
 40 is the default. At 80, per-call latency roughly doubled, so it was slower
 overall. Exclusion-first skipped about 900 inclusion checks per run.
 
+## Batched vs single-call (25 cached trials, concurrency 40)
+
+```bash
+.venv/bin/python scripts/compare_batch.py --trials 25 --modes single batch single
+```
+
+After raising token limits (reasoning was cutting off ~4% of replies):
+
+| | Time | Requests | 429 retries | Cost | Fails |
+|---|---|---|---|---|---|
+| Single call | 27.2 s | 420 | 0 | $0.203 | 30 |
+| Batched (10) | 30.4 s | 83 | 0 | $0.228 | 20 |
+
+Batching cuts requests by about 80% but, at this size, is not faster or
+cheaper. 6-8% of verdicts differ between modes, against about 3% between two
+single-call runs; batching consistently gives fewer fails. Use
+`scripts/eval.py --mode both` with your labels to see which mode is right.
+
 ## Evaluation
 
 `eval/criteria.csv` holds 40 criteria sampled from 40 different trials (20
@@ -129,7 +153,8 @@ are not in the file, so labels are not anchored on them. Label each row
 .venv/bin/python scripts/eval.py
 ```
 
-It runs the current matcher on every labelled row (about 40 model calls), then
+It runs the current matcher on every labelled row (`--mode batch` by default,
+`--mode single`, or `--mode both` to compare them), then
 prints accuracy, a confusion table and every disagreement with the app's
 reason and models. The app's answers are saved to `eval/last_run.json`.
 To draw a new sample: `.venv/bin/python scripts/make_eval_set.py --seed 8`

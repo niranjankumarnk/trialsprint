@@ -1,0 +1,344 @@
+{
+ "trials": 25,
+ "concurrency": 40,
+ "runs": [
+  {
+   "mode": "single",
+   "seconds": 27.2,
+   "requests": 420,
+   "successful_calls": 420,
+   "rate_limit_retries": 0,
+   "truncated_replies": 0,
+   "timeout_retries": 0,
+   "errors": 0,
+   "cost_usd": 0.203,
+   "criteria_checked": 386,
+   "checks_per_second": 14.2,
+   "verdicts": {
+    "pass": 114,
+    "unknown": 242,
+    "fail": 30,
+    "skipped": 70
+   },
+   "via": {
+    "single": 373,
+    "rule": 2,
+    "-": 81
+   },
+   "possibly_eligible": 8,
+   "second_pass": {
+    "second_pass_runs": 36,
+    "agreed": 25,
+    "disagreed_set_to_unknown": 11
+   },
+   "calls_per_model": {
+    "deepseek-v4p1-flash-1214-ultrafast": 415,
+    "glm-5p3-flash": 5
+   }
+  },
+  {
+   "mode": "batch",
+   "seconds": 30.4,
+   "requests": 83,
+   "successful_calls": 83,
+   "rate_limit_retries": 0,
+   "truncated_replies": 0,
+   "timeout_retries": 0,
+   "errors": 0,
+   "cost_usd": 0.2281,
+   "criteria_checked": 405,
+   "checks_per_second": 13.3,
+   "verdicts": {
+    "pass": 126,
+    "unknown": 259,
+    "fail": 20,
+    "skipped": 51
+   },
+   "via": {
+    "batch": 401,
+    "rule": 4,
+    "-": 51
+   },
+   "possibly_eligible": 9,
+   "second_pass": {
+    "second_pass_runs": 28,
+    "agreed": 25,
+    "disagreed_set_to_unknown": 3
+   },
+   "calls_per_model": {
+    "deepseek-v4p1-flash-1214-ultrafast": 83
+   }
+  }
+ ],
+ "diffs": {
+  "single_vs_batch": {
+   "criteria_checked_by_both": 386,
+   "verdicts_differ": 23,
+   "differ_share": 0.06,
+   "transitions": {
+    "unknown->pass": 3,
+    "fail->pass": 8,
+    "pass->fail": 1,
+    "pass->unknown": 8,
+    "fail->unknown": 3
+   },
+   "skipped_in_only_one_run": 19,
+   "trials_with_different_status": 1,
+   "examples": [
+    {
+     "nct_id": "NCT05967689",
+     "type": "inclusion",
+     "criterion": "Pathologically confirmed, locally advanced or metastatic NSCLC meeting all the following criteria:",
+     "a": "unknown",
+     "a_reason": "The two checks disagreed (unknown vs pass), so this needs confirmation. First: The criterion is truncated after 'meeting all the following criteria:', so the required sub-criteria are not listed; the summary does show stage IV adenocarcinoma NSCLC (which would satisfy the visible portion), but the remaining conditions cannot be checked. Second: The summary documents adenocarcinoma NSCLC, stage IV with bone and contralateral lung metastases, which is pathologically confirmed metastatic NSCLC, though the criterion's enumerated sub-criteria are missing from the text provided.",
+     "a_via": null,
+     "b": "pass",
+     "b_reason": "The summary states a diagnosis of stage IV non-small cell lung cancer with adenocarcinoma histology and metastases, consistent with pathologically confirmed locally advanced or metastatic NSCLC.",
+     "b_via": "batch"
+    },
+    {
+     "nct_id": "NCT05967689",
+     "type": "inclusion",
+     "criterion": "[Cohort B] Participants who have not received prior treatment for advanced or metastatic disease and who are not appropriate candidates for first-line doublet platinum-based chemotherapy based on Investigator judgment or has refused first-line doublet platinum-based chemotherapy following discussion with the Investigator. Prior adjuvant/neoadjuvant treatment for early-stage disease must have been completed >6 months prior to the first dose of study treatment.",
+     "a": "fail",
+     "a_reason": "The patient received first-line carboplatin + pemetrexed + pembrolizumab for stage IV metastatic NSCLC, so she has received prior treatment for advanced/metastatic disease and was a candidate for a platinum doublet, failing the Cohort B requirement.",
+     "a_via": "single",
+     "b": "pass",
+     "b_reason": "The patient is EGFR negative and therefore is not in the EGFR ex20ins Cohort B subgroup.",
+     "b_via": "batch"
+    },
+    {
+     "nct_id": "NCT05967689",
+     "type": "inclusion",
+     "criterion": "[Cohort C] Presence of brain metastasis(es) characterized as at least one of the following: Newly diagnosed and/or progressive brain metastasis(es) measurable by Response Assessment in Neuro-oncology Brain Metastases (RANO-BM) criteria and not subjected to CNS-directed therapy, AND/OR LMD measurable or non-measurable by RANO-BM criteria and confirmed by a positive cerebrospinal fluid cytology, or unequivocal radiographic and/or clinical determination.",
+     "a": "fail",
+     "a_reason": "Brain MRI (November 2026) showed no brain metastases, so the required brain metastasis(es) and/or leptomeningeal disease are absent.",
+     "a_via": "single",
+     "b": "pass",
+     "b_reason": "The patient has no brain metastases and is EGFR-negative, so the Cohort C brain-metastasis criterion does not apply.",
+     "b_via": "batch"
+    },
+    {
+     "nct_id": "NCT05967689",
+     "type": "inclusion",
+     "criterion": "[Cohort D] Documented other uncommon single or compound EGFR non-ex20ins status (excluding C797S), as determined by local testing performed at a CLIA certified (US) or locally certified laboratory (outside the US). A list of eligible mutations will be provided in a separate document.",
+     "a": "fail",
+     "a_reason": "The summary states EGFR is negative, so the patient has no documented uncommon EGFR mutation as required by Cohort D.",
+     "a_via": "single",
+     "b": "pass",
+     "b_reason": "The patient is EGFR-negative, so she is not in the EGFR-uncommon-mutation Cohort D.",
+     "b_via": "batch"
+    },
+    {
+     "nct_id": "NCT05967689",
+     "type": "inclusion",
+     "criterion": "[Cohort D] Participants who have not received prior systemic therapy for their locally advanced or metastatic NSCLC disease.",
+     "a": "fail",
+     "a_reason": "The patient received prior systemic therapy for metastatic NSCLC (carboplatin + pemetrexed + pembrolizumab, then pemetrexed + pembrolizumab maintenance) with progression in October 2026, so she has not met the 'no prior systemic therapy' requirement.",
+     "a_via": "single",
+     "b": "pass",
+     "b_reason": "The patient is EGFR-negative and therefore not in Cohort D, although she also has received prior systemic therapy for metastatic NSCLC.",
+     "b_via": "batch"
+    },
+    {
+     "nct_id": "NCT05967689",
+     "type": "inclusion",
+     "criterion": "[DDI Substudy] Participant has pathologically confirmed, locally advanced or metastatic NSCLC: Documented EGFRmt status as determined by local testing performed at a clinical laboratory improvement amendments (CLIA) certified (US) or locally certified laboratory (outside of the US) local laboratory, defined as either one of the following EGFRmts: ex20ins EGFRmt OR other uncommon, non-ex20ins EGFRmt (eg, G719X, L861Q, or S768I) OR common EGFRmt (eg, ex19del or L858R).",
+     "a": "fail",
+     "a_reason": "The patient's biomarkers explicitly state EGFR negative, so she does not have any of the required EGFR mutations (ex20ins, uncommon non-ex20ins, or common EGFRmt such as ex19del/L858R).",
+     "a_via": "single",
+     "b": "pass",
+     "b_reason": "DDI Substudy requires an EGFR mutation, but the patient's EGFR is negative, so she is not in that substudy.",
+     "b_via": "batch"
+    },
+    {
+     "nct_id": "NCT05967689",
+     "type": "inclusion",
+     "criterion": "[Dose Optimization Substudy] Has pathologically confirmed, locally advanced or metastatic NSCLC meeting all the following criteria: Documented EGFR ex20ins status, as determined by local testing performed at a CLIA certified (US) or locally certified laboratory (outside the US); Progressed on or after systemic therapy standard platinum-based chemotherapy for the treatment of advanced disease. Participants who discontinued previous treatment due to unacceptable toxicity are eligible. Progression on or after systemic therapy with amivantamab is permitted (eg, given as monotherapy or in combination with chemotherapy).",
+     "a": "pass",
+     "a_reason": "This criterion applies only to the [Dose Optimization Substudy] cohort (EGFR ex20ins-directed, amivantamab-based), and the patient has EGFR-negative, KRAS G12C-positive NSCLC, so she is not in that substudy population.",
+     "a_via": "single",
+     "b": "fail",
+     "b_reason": "Summary reports EGFR negative, so the required documented EGFR ex20ins mutation is not present.",
+     "b_via": "batch"
+    },
+    {
+     "nct_id": "NCT04977453",
+     "type": "inclusion",
+     "criterion": "Has adequate organ and marrow function as defined in protocol.",
+     "a": "pass",
+     "a_reason": "All organ and marrow labs are within normal limits: ANC 2.4 x10^9/L, hemoglobin 11.3 g/dL, platelets 215 x10^9/L, creatinine 0.9 mg/dL (CrCl ~72 mL/min), total bilirubin 0.6 mg/dL, AST 28 U/L, ALT 31 U/L.",
+     "a_via": "single",
+     "b": "unknown",
+     "b_reason": "The summary provides blood counts and chemistry values, but the protocol's specific organ and marrow function thresholds are not stated.",
+     "b_via": "batch"
+    },
+    {
+     "nct_id": "NCT04977453",
+     "type": "exclusion",
+     "criterion": "Has known active CNS metastases and/or carcinomatous meningitis.",
+     "a": "pass",
+     "a_reason": "Brain MRI from November 2026 showed no brain metastases, and no carcinomatous meningitis is reported.",
+     "a_via": "single",
+     "b": "unknown",
+     "b_reason": "Brain MRI shows no brain metastases, but the summary does not mention carcinomatous meningitis.",
+     "b_via": "batch"
+    },
+    {
+     "nct_id": "NCT03978377",
+     "type": "inclusion",
+     "criterion": "WHO 0-2.",
+     "a": "pass",
+     "a_reason": "Patient's ECOG performance status is 1, and WHO performance status uses the same 0-4 scale as ECOG, so 1 falls within WHO 0-2.",
+     "a_via": "single",
+     "b": "unknown",
+     "b_reason": "The summary reports ECOG performance status 1 but does not report WHO performance status, and the scales cannot be converted.",
+     "b_via": "batch"
+    },
+    {
+     "nct_id": "NCT03978377",
+     "type": "exclusion",
+     "criterion": "Noncompliance with any of the inclusion criteria - For MRI part: Contra indications for MRI",
+     "a": "pass",
+     "a_reason": "The summary states the patient had a brain MRI in November 2026, which shows she was able to undergo MRI and therefore had no MRI contraindication.",
+     "a_via": "single",
+     "b": "unknown",
+     "b_reason": "The summary reports a brain MRI in November 2026 but does not document whether the patient has any MRI contraindications.",
+     "b_via": "batch"
+    },
+    {
+     "nct_id": "NCT07910942",
+     "type": "inclusion",
+     "criterion": "[Cohort 1] Participants not receiving chemotherapy that have PD-L1 tumor proportion score (TPS) of at least 50% and with no prior systemic therapy for inoperable or metastatic disease.",
+     "a": "fail",
+     "a_reason": "The patient received prior systemic therapy for metastatic disease (carboplatin + pemetrexed + pembrolizumab followed by maintenance, with progression in October 2026), so she does not meet the requirement of no prior systemic therapy, despite PD-L1 TPS 60% meeting the \u226550% threshold.",
+     "a_via": "single",
+     "b": "pass",
+     "b_reason": "Cohort 1 requires no prior systemic therapy, but the patient received prior carboplatin, pemetrexed, and pembrolizumab, so she is not in Cohort 1.",
+     "b_via": "batch"
+    },
+    {
+     "nct_id": "NCT07910942",
+     "type": "inclusion",
+     "criterion": "[Cohort 2] Participants receiving chemotherapy that are PD-L1 positive* with TPS of at least 1% with no prior systemic therapy for inoperable or metastatic disease.",
+     "a": "fail",
+     "a_reason": "The patient received prior systemic therapy (carboplatin + pemetrexed + pembrolizumab, then pemetrexed + pembrolizumab maintenance) with progression in October 2026, so she does not meet the 'no prior systemic therapy for inoperable or metastatic disease' requirement, despite being PD-L1 positive with TPS 60%.",
+     "a_via": "single",
+     "b": "pass",
+     "b_reason": "Cohort 2 requires no prior systemic therapy, but the patient received prior carboplatin, pemetrexed, and pembrolizumab, so she is not in Cohort 2.",
+     "b_via": "batch"
+    },
+    {
+     "nct_id": "NCT07619339",
+     "type": "exclusion",
+     "criterion": "Must not have leptomeningeal disease or brain metastases unless: 1) metastases have been locally treated and have remained clinically controlled and asymptomatic for at least 3 days following the stereotactic radiation and/or 14 days following whole brain radiation, and prior to sub-study randomization, AND 2) participant has no residual neurological dysfunction and has been off corticosteroids for at least 24 hours prior to start of study therapy. Small/asymptomatic brain metastasis for which stereotactic radiation is indicated must be treated.",
+     "a": "fail",
+     "a_reason": "Brain MRI from November 2026 explicitly shows no brain metastases, and no leptomeningeal disease is reported, so the exclusion does not apply.",
+     "a_via": "single",
+     "b": "unknown",
+     "b_reason": "Brain MRI shows no brain metastases, but the summary does not mention whether leptomeningeal disease is present.",
+     "b_via": "batch"
+    },
+    {
+     "nct_id": "NCT04680377",
+     "type": "exclusion",
+     "criterion": "Participants who receive sequential chemoradiation therapy for locally advanced NSCLC",
+     "a": "unknown",
+     "a_reason": "The two checks disagreed (unknown vs pass), so this needs confirmation. First: The summary lists prior systemic therapy and surgery status but does not mention any radiation or chemoradiation therapy, so it is unclear whether the patient ever received sequential chemoradiation. Second: The patient has stage IV metastatic NSCLC (bone and contralateral lung metastases), not locally advanced disease, and no radiation therapy is reported.",
+     "a_via": null,
+     "b": "pass",
+     "b_reason": "The patient has stage IV NSCLC, so the condition of locally advanced NSCLC treated with sequential chemoradiation does not apply.",
+     "b_via": "batch"
+    },
+    {
+     "nct_id": "NCT06644066",
+     "type": "exclusion",
+     "criterion": "Individuals with a history of lung surgery in the past",
+     "a": "pass",
+     "a_reason": "The summary explicitly states the patient has no prior surgery for lung cancer, so there is no history of lung surgery.",
+     "a_via": "single",
+     "b": "unknown",
+     "b_reason": "The summary states no prior surgery for lung cancer, but does not say whether the patient had any lung surgery for another reason.",
+     "b_via": "batch"
+    },
+    {
+     "nct_id": "NCT07909031",
+     "type": "inclusion",
+     "criterion": "Adequate organ function and hematologic reserve based on laboratory parameters",
+     "a": "pass",
+     "a_reason": "Labs show ANC 2.4 x10^9/L, hemoglobin 11.3 g/dL, platelets 215 x10^9/L, creatinine 0.9 mg/dL with CrCl ~72 mL/min, and normal bilirubin/AST/ALT, which are generally consistent with adequate hematologic and organ function, though the criterion gives no specific thresholds.",
+     "a_via": "single",
+     "b": "unknown",
+     "b_reason": "The two checks disagreed (pass vs unknown), so this needs confirmation. First: Key labs show ANC 2.4, hemoglobin 11.3, platelets 215, creatinine 0.9 with CrCl ~72, bilirubin 0.6, AST 28, and ALT 31, which are consistent with adequate hematologic and organ function, though the criterion does not specify thresholds. Second: The summary lists ANC 2.4, hemoglobin 11.3, platelets 215, CrCl ~72, bilirubin 0.6, and AST/ALT 28/31, but the criterion gives no thresholds for \u201cadequate\u201d organ function or hematologic reserve and does not explicitly state adequacy.",
+     "b_via": "batch"
+    },
+    {
+     "nct_id": "NCT07624318",
+     "type": "inclusion",
+     "criterion": "Participants who provide surgical samples for early-stage disease (Stage I to IIIA) are eligible. The capping for surgical samples is 70% and biopsy samples 30%.",
+     "a": "fail",
+     "a_reason": "Patient has stage IV NSCLC (bone and contralateral lung metastases) with no prior surgery for lung cancer, so she cannot provide surgical samples for early-stage (Stage I\u2013IIIA) disease.",
+     "a_via": "single",
+     "b": "pass",
+     "b_reason": "The patient has stage IV disease and no prior lung cancer surgery, so she is not in the early-stage surgical-sample subgroup.",
+     "b_via": "batch"
+    },
+    {
+     "nct_id": "NCT07874490",
+     "type": "inclusion",
+     "criterion": "Either have not started a prior EGFR TKI therapy, or may have started osimertinib within 3 weeks of confirming eligibility and enrollment criteria of measurable disease per approval of PI, with no prior chemotherapy for treatment of metastatic disease (adjuvant therapy > 6 months prior to study start is acceptable).",
+     "a": "fail",
+     "a_reason": "The patient received carboplatin plus pemetrexed plus pembrolizumab for stage IV metastatic NSCLC, which is prior chemotherapy for metastatic disease and violates the criterion's requirement of no prior chemotherapy for metastatic disease.",
+     "a_via": "single",
+     "b": "unknown",
+     "b_reason": "The summary documents prior chemotherapy for metastatic disease but does not explicitly state whether the patient ever received an EGFR TKI.",
+     "b_via": "batch"
+    },
+    {
+     "nct_id": "NCT07874490",
+     "type": "inclusion",
+     "criterion": "Adequate organ function",
+     "a": "unknown",
+     "a_reason": "The two checks disagreed (unknown vs pass), so this needs confirmation. First: The summary lists December 2026 organ-function labs (ANC, hemoglobin, platelets, creatinine/CrCl, bilirubin, AST, ALT), but the criterion does not define the thresholds for 'adequate organ function,' so it cannot be determined whether the patient meets them. Second: The summary reports ANC 2.4 x10^9/L, hemoglobin 11.3 g/dL, platelets 215 x10^9/L, CrCl ~72 mL/min, bilirubin 0.6 mg/dL, AST 28 U/L, and ALT 31 U/L, which are consistent with adequate organ function under common trial thresholds, though the criterion does not specify cutoffs.",
+     "a_via": null,
+     "b": "pass",
+     "b_reason": "Key labs are within generally adequate ranges: ANC 2.4 x10^9/L, hemoglobin 11.3 g/dL, platelets 215 x10^9/L, creatinine 0.9 mg/dL with CrCl ~72 mL/min, bilirubin 0.6 mg/dL, AST 28 U/L, and ALT 31 U/L.",
+     "b_via": "batch"
+    },
+    {
+     "nct_id": "NCT07874490",
+     "type": "inclusion",
+     "criterion": "Willing to use highly effective contraceptive measures if of child-bearing potential or if the patient's sexual partner is a woman of child-bearing potential",
+     "a": "pass",
+     "a_reason": "The patient is a 62-year-old postmenopausal woman, so she is not of child-bearing potential and the contraceptive requirement does not apply to her.",
+     "a_via": "single",
+     "b": "unknown",
+     "b_reason": "The patient is postmenopausal and not of childbearing potential, but the summary does not state whether her sexual partner is a woman of childbearing potential.",
+     "b_via": "batch"
+    },
+    {
+     "nct_id": "NCT07874490",
+     "type": "exclusion",
+     "criterion": "Pregnant or lactating women",
+     "a": "pass",
+     "a_reason": "Patient is a postmenopausal woman explicitly documented as not pregnant, so she is not a pregnant or lactating woman.",
+     "a_via": "single",
+     "b": "unknown",
+     "b_reason": "The summary states she is not pregnant and is postmenopausal but does not say whether she is lactating.",
+     "b_via": "batch"
+    },
+    {
+     "nct_id": "NCT07748325",
+     "type": "inclusion",
+     "criterion": "At least one of the following protocol-defined high-risk features for postoperative recurrence: Pathologic lymph-node involvement; Postoperative pathologic T2 or higher disease; Failure to achieve a major pathologic response, defined as more than 10% residual viable tumor cells in the primary tumor; Pleural invasion; Intravascular tumor emboli; High-risk histologic components, including solid, micropapillary, or adenosquamous components; Detectable molecular residual disease.",
+     "a": "fail",
+     "a_reason": "The patient has stage IV NSCLC with no prior surgery for lung cancer, so none of the postoperative pathologic high-risk features (nodal involvement, pathologic T2+, residual viable tumor, pleural invasion, emboli, high-risk histology, MRD) can be present.",
+     "a_via": "single",
+     "b": "unknown",
+     "b_reason": "The summary does not document any protocol-defined high-risk postoperative recurrence features, and the patient has no prior lung cancer surgery.",
+     "b_via": "batch"
+    }
+   ]
+  }
+ }
+}

@@ -22,8 +22,9 @@ from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 import llm
+import matcher
 from criteria import split_criteria
-from matcher import match_criterion, second_pass_report
+from matcher import chunks, match_batch, match_criterion, second_pass_report
 from questions import group_questions
 from scoring import rank, score_trial
 from trials import fetch_trials, prefilter
@@ -130,11 +131,27 @@ SKIPPED = {
 }
 
 
-async def check(state: RunState, ti: int, ci: int, q: asyncio.Queue) -> None:
-    r = await match_criterion(state.patient, state.criteria[ti][ci])
-    state.results[ti][ci] = r
-    state.checked += 1
-    await q.put(("criterion", {"trial": ti, "index": ci, **r}))
+async def check_items(state: RunState, ti: int, cis: list[int], q: asyncio.Queue) -> None:
+    """Check criteria `cis` of trial `ti`: in batches of matcher.BATCH_SIZE per call,
+    or one call per criterion when BATCH_SIZE is 1. Streams each result."""
+
+    async def emit(ci: int, r: dict) -> None:
+        state.results[ti][ci] = r
+        state.checked += 1
+        await q.put(("criterion", {"trial": ti, "index": ci, **r}))
+
+    async def one(ci: int) -> None:
+        await emit(ci, await match_criterion(state.patient, state.criteria[ti][ci]))
+
+    async def batch(group: list[int]) -> None:
+        rs = await match_batch(state.patient, [state.criteria[ti][ci] for ci in group])
+        for ci, r in zip(group, rs):
+            await emit(ci, r)
+
+    if matcher.BATCH_SIZE <= 1:
+        await asyncio.gather(*(one(ci) for ci in cis))
+    else:
+        await asyncio.gather(*(batch(g) for g in chunks(cis, matcher.BATCH_SIZE)))
 
 
 async def screen_trial(state: RunState, ti: int, q: asyncio.Queue) -> None:
@@ -152,13 +169,13 @@ async def screen_trial(state: RunState, ti: int, q: asyncio.Queue) -> None:
     # inclusion criteria are then skipped instead of sent to the model.
     excl = [ci for ci, c in enumerate(crits) if c["type"] == "exclusion"]
     incl = [ci for ci, c in enumerate(crits) if c["type"] != "exclusion"]
-    await asyncio.gather(*(check(state, ti, ci, q) for ci in excl))
+    await check_items(state, ti, excl, q)
     if any(state.results[ti][ci]["verdict"] == "fail" for ci in excl):
         for ci in incl:
             state.results[ti][ci] = SKIPPED
             await q.put(("criterion", {"trial": ti, "index": ci, **SKIPPED}))
     else:
-        await asyncio.gather(*(check(state, ti, ci, q) for ci in incl))
+        await check_items(state, ti, incl, q)
     await q.put(("trial_done", {"trial": ti, "score": state.score(ti)}))
 
 
@@ -167,7 +184,7 @@ async def screen_trial(state: RunState, ti: int, q: asyncio.Queue) -> None:
 class RunRequest(BaseModel):
     patient: str = Field(..., min_length=10)
     condition: str = "non-small cell lung cancer"
-    max_trials: int = Field(25, ge=1, le=500)
+    max_trials: int = Field(50, ge=1, le=500)
 
 
 @app.post("/run")
@@ -258,7 +275,10 @@ async def answer(req: AnswerRequest):
         members = group["members"]
         await q.put(("recheck", {"items": members,
                                  "message": f"Re-checking {len(members)} criteria with the new answer..."}))
-        await asyncio.gather(*(check(state, ti, ci, q) for ti, ci in members))
+        by_trial: dict[int, list[int]] = {}
+        for ti, ci in members:
+            by_trial.setdefault(ti, []).append(ci)
+        await asyncio.gather(*(check_items(state, ti, cis, q) for ti, cis in by_trial.items()))
         for ti in sorted({ti for ti, _ in members}):
             await q.put(("trial_done", {"trial": ti, "score": state.score(ti)}))
         state.groups.pop(req.question_id, None)

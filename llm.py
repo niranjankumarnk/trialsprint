@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 import contextvars
 import json
+import logging
 import os
 import random
 import re
@@ -21,6 +22,7 @@ from dotenv import load_dotenv
 from openai import AsyncOpenAI
 
 load_dotenv(Path(__file__).resolve().parent / ".env")
+log = logging.getLogger("trialsprint.llm")
 
 BASE_URL = "https://api.fireworks.ai/inference/v1"
 MODEL = "auto"
@@ -43,6 +45,8 @@ class Stats:
     latencies: list = field(default_factory=list)
     rate_limited: int = 0  # 429 responses (each was retried with backoff)
     timeouts: int = 0
+    truncated: int = 0  # replies cut off at max_tokens
+    requests: int = 0  # every HTTP attempt, including ones retried after 429/timeout
 
     cost_usd: float = 0.0  # as reported by Fireworks in usage.cost
 
@@ -62,6 +66,8 @@ class Stats:
             "errors": self.errors,
             "rate_limited": self.rate_limited,
             "timeouts": self.timeouts,
+            "requests": self.requests,
+            "truncated": self.truncated,
             "calls_per_model": dict(self.per_model.most_common()),
             "avg_latency_s": round(self.latency_total / self.calls, 3) if self.calls else 0.0,
             "p95_latency_s": round(lat[int(len(lat) * 0.95)], 2) if lat else 0.0,
@@ -133,6 +139,7 @@ async def chat(
         sem = _sem
         try:
             async with sem:
+                _count(both, "requests")
                 start = time.perf_counter()
                 resp = await client().chat.completions.create(
                     model=MODEL,
@@ -167,7 +174,11 @@ async def chat(
         for s in (GLOBAL_STATS, run_stats):
             if s is not None:
                 s.record(model, latency, pt, ct, cost)
-        return resp.choices[0].message.content or "", model
+        choice = resp.choices[0]
+        if choice.finish_reason == "length":
+            _count(both, "truncated")
+            log.warning("reply cut off at max_tokens=%d (model %s, %d completion tokens)", max_tokens, model, ct)
+        return choice.message.content or "", model
     raise RuntimeError("unreachable")
 
 
