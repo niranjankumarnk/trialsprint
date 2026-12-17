@@ -233,9 +233,13 @@ async def chat(
         for s in (GLOBAL_STATS, run_stats):
             if s is not None:
                 s.record(model, latency, pt, ct, cost)
+        details = getattr(usage, "prompt_tokens_details", None) if usage else None
+        cached = int(getattr(details, "cached_tokens", 0) or 0) if details else 0
+        cache_write = int(getattr(details, "cache_write_tokens", 0) or 0) if details else 0
         name, note = current_agent.get()
-        trace({"agent": name, "note": note, "model": model, "s": round(latency, 2), "cost": round(cost, 5),
-               "tokens": pt + ct, "effort": reasoning_effort or ""})
+        trace({"agent": name, "note": note, "model": model, "s": round(latency, 2), "cost": round(cost, 6),
+               "tokens": pt + ct, "pt": pt, "ct": ct, "cached": cached, "cache_write": cache_write,
+               "effort": reasoning_effort or ""})
         choice = resp.choices[0]
         if choice.finish_reason == "length":
             _count(both, "truncated")

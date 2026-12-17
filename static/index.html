@@ -89,6 +89,10 @@
   .who.questioner { background:#0969da; } .who.chart { background:#6e40c9; } .who.screener { background:#1a7f37; } .who.grounding { background:#9a6700; }
   #convo .quote { color:var(--muted); font-style:italic; } #convo .head { font-weight:700; margin-bottom:4px; }
   #convo .end { font-weight:600; border-top:1px solid #e5dcf7; margin-top:6px; padding-top:5px; }
+  #nexus { border:1px solid #d0d7de; border-radius:8px; padding:8px 10px; margin:0 0 10px; font-size:13px; background:#fbfcfd; }
+  #nexus .nxhead { font-weight:700; margin-bottom:4px; } #nexus .nxhead span { font-weight:400; color:var(--muted); font-size:12px; }
+  #nexus .row { margin:3px 0; } #nexus .k { display:inline-block; min-width:72px; color:var(--muted); font-size:12px; }
+  #nexus .big { font-weight:700; color:#1a7f37; } #nexus .src { color:var(--muted); font-size:11px; margin:1px 0 4px 72px; }
   #trace { margin-top:12px; } #trace summary { font-weight:700; cursor:pointer; }
   #agentchips { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; font-size:12px; }
   #agentchips .chip { border:1px solid #d0d7de; border-radius:10px; padding:2px 8px; background:#f6f8fa; }
@@ -184,6 +188,13 @@ City: Boston, Massachusetts, USA.</textarea>
         <div class="stat" id="st-cost" style="display:none"><b id="s-cost">-</b><span id="l-cost">this run cost</span></div>
         <div id="models"></div>
       </div>
+      <div id="nexus" style="display:none">
+        <div class="nxhead">Nexus panel <span id="nx-label"></span></div>
+        <div class="row" id="nx-save"></div>
+        <div class="src" id="nx-src"></div>
+        <div class="row" id="nx-speed"></div>
+        <div class="row" id="nx-route"></div>
+      </div>
       <div id="errorbox" role="alert"></div>
       <div id="tierbar"></div>
       <div id="status">Press Run to start.</div>
@@ -217,8 +228,11 @@ let trials = [], order = [], selected = null, runId = null, busy = false, prefil
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
+let lastStats = null;
 function renderStats(s) {
   if (!s) return;
+  lastStats = s;
+  scheduleNexus();
   $("s-crit").textContent = s.criteria_checked;
   $("s-calls").textContent = s.calls;
   if (s.cost_usd != null) {
@@ -425,7 +439,84 @@ function setBusy(b) {
 // ---------------------------------------------------------------- agent trace
 // One record per agent step (model call or rule), streamed as "agent" events.
 const traceState = { rows: [], by: {}, pending: false };
-function resetTrace() { traceState.rows = []; traceState.by = {}; renderTrace(); }
+function resetTrace() { traceState.rows = []; traceState.by = {}; lastStats = null; nexusOriginal = null; renderTrace(); renderNexus(); }
+
+// ---------------------------------------------------------------- Nexus panel
+// Built from the per-call trace, so a replay that contains the trace shows the
+// same figures as the original run. Opus baseline prices come from the Fireworks
+// Usage Savings API (/savings-basis); without them no estimate is shown.
+let savingsBasis = null, nexusOriginal = null;  // nexusOriginal: replay info when replaying
+let nxPending = false;
+function scheduleNexus() { if (nxPending) return; nxPending = true; requestAnimationFrame(() => { nxPending = false; renderNexus(); }); }
+fetch("/savings-basis").then(r => r.json()).then(b => { savingsBasis = b; renderNexus(); }).catch(() => {
+  savingsBasis = { available: false, reason: "Could not reach the server for baseline prices." }; renderNexus(); });
+
+const money = x => x >= 1 ? `$${x.toFixed(2)}` : x >= 0.01 ? `$${x.toFixed(3)}` : `$${x.toFixed(4)}`;
+const ktok = n => n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}k` : String(n);
+
+function renderNexus() {
+  const rows = traceState.rows;
+  const calls = rows.filter(r => r.model && !/no model/.test(r.model) && !r.error);
+  const show = rows.length || (lastStats && lastStats.calls);
+  $("nexus").style.display = show ? "block" : "none";
+  if (!show) return;
+  $("nx-label").textContent = !nexusOriginal ? "· this run"
+    : nexusOriginal.followup ? "· original run + live follow-up calls" : "· original run (replayed, no new model calls)";
+  const sum = (xs, f) => xs.reduce((a, x) => a + (+f(x) || 0), 0);
+  const hasSplit = calls.length && calls.every(r => "pt" in r);
+
+  if (!calls.length) {  // older saved run: recorded before the per-call trace existed
+    const st = lastStats || {};
+    $("nx-save").innerHTML = `<span class="k">Cost</span>${st.cost_usd != null ? money(st.cost_usd) : "-"}`;
+    $("nx-src").textContent = "This saved run was recorded before per-call figures were kept, so the Claude Opus estimate, per-pass speed and routing counts are not available for it.";
+    $("nx-speed").innerHTML = st.avg_latency_s != null ? `<span class="k">Speed</span>average response ${(+st.avg_latency_s).toFixed(1)} s (all calls)` : "";
+    $("nx-route").innerHTML = `<span class="k">Routing</span>${st.calls ?? "-"} model calls${st.errors ? ` · failed requests: ${st.errors}` : ""}`;
+    return;
+  }
+
+  // 1. Savings: real cost vs the same tokens at the Opus baseline prices
+  const cost = sum(calls, r => r.cost);
+  const tok = { input: sum(calls, r => r.pt - (r.cached || 0) - (r.cache_write || 0)), cache_read: sum(calls, r => r.cached),
+                cache_write: sum(calls, r => r.cache_write), output: sum(calls, r => r.ct) };
+  const b = savingsBasis;
+  if (!hasSplit) {
+    $("nx-save").innerHTML = `<span class="k">Cost</span>${money(cost)}`;
+    $("nx-src").textContent = "Token detail per call is missing in this recording, so no Claude Opus estimate.";
+  } else if (b && b.available) {
+    const pm = b.per_million, missing = Object.keys(tok).filter(k => tok[k] > 0 && pm[k] == null);
+    const base = Object.keys(tok).reduce((a, k) => a + tok[k] * (pm[k] || 0) / 1e6, 0);
+    const opus = (b.baseline || "").replace(/^claude-opus-(\d+)-(\d+)$/, "Claude Opus $1.$2") || "the baseline";
+    $("nx-save").innerHTML = `<span class="k">Cost</span><b>${money(cost)}</b> actual · same tokens on ${esc(opus)}: ~${money(base)} <i>(estimate)</i>`
+      + (base > cost ? ` → <span class="big">${(base / Math.max(cost, 1e-9)).toFixed(0)}× cheaper, ${Math.round(100 * (1 - cost / base))}% less</span>` : "");
+    $("nx-src").textContent = `Baseline prices from the ${b.source} (${b.provider ? b.provider.replace("PROVIDER_", "").toLowerCase() + " " : ""}${b.baseline}, price version ${b.price_version}), applied to this run's ${ktok(tok.input)} input, ${ktok(tok.cache_read)} cached and ${ktok(tok.output)} output tokens. An estimate at public list prices, not a bill.`
+      + (missing.length ? ` Not priced (no baseline rate seen yet): ${missing.join(", ")} tokens.` : "");
+  } else {
+    $("nx-save").innerHTML = `<span class="k">Cost</span><b>${money(cost)}</b> actual · Claude Opus estimate unavailable`;
+    $("nx-src").textContent = b ? b.reason : "Loading baseline prices...";
+  }
+
+  // 2. Speed per pass
+  const pass = (name, label) => {
+    const xs = calls.filter(r => r.agent === name);
+    if (!xs.length) return `${label}: no calls`;
+    const secs = sum(xs, r => r.s), out = sum(xs, r => r.ct);
+    return `${label}: <b>${(secs / xs.length).toFixed(1)} s</b> avg · <b>${secs ? Math.round(out / secs) : "-"}</b> output tok/s · ${xs.length} call${xs.length === 1 ? "" : "s"}`;
+  };
+  $("nx-speed").innerHTML = `<span class="k">Speed</span>${pass("screener", "first pass")} &nbsp;|&nbsp; ${pass("second pass", "second pass (high effort)")}`;
+
+  // 3. Routing counts
+  const fast = calls.filter(r => r.agent === "screener").length, esc2 = calls.filter(r => r.agent === "second pass").length;
+  const cacheHits = rows.filter(r => /cache/.test(r.model || "")).length, failed = rows.filter(r => r.error).length;
+  const cachedShare = sum(calls, r => r.pt) ? sum(calls, r => r.cached) / sum(calls, r => r.pt) : 0;
+  const others = {};
+  calls.filter(r => r.agent !== "screener" && r.agent !== "second pass").forEach(r => others[r.agent] = (others[r.agent] || 0) + 1);
+  const otherTxt = Object.entries(others).map(([a, n]) => `${a} ${n}`).join(", ");
+  $("nx-route").innerHTML = `<span class="k">Routing</span>fast: <b>${fast}</b> · escalated: <b>${esc2}</b>`
+    + (otherTxt ? ` · other model calls: ${esc(otherTxt)}` : "")
+    + (cacheHits ? ` · criteria cache hits: ${cacheHits}` : "")
+    + (cachedShare > 0 ? ` · prompt cache: ${Math.round(100 * cachedShare)}% of input tokens` : "")
+    + (failed ? ` · <span style="color:var(--fail)">failed requests: ${failed}</span>` : "");
+}
 function addTrace(d) {
   traceState.rows.push(d);
   const nomodel = /no model/.test(d.model || "");
@@ -434,6 +525,7 @@ function addTrace(d) {
   if (d.error) a.errors++; else if (!nomodel) a.mcalls++;
   if (d.model && !nomodel) a.models.add(d.model);
   if (!traceState.pending) { traceState.pending = true; requestAnimationFrame(() => { traceState.pending = false; renderTrace(); }); }
+  scheduleNexus();
 }
 const AGENT_ORDER = ["criteria splitter", "screener", "second pass", "question merger", "questioner", "chart agent", "grounding check"];
 function renderTrace() {
@@ -575,6 +667,7 @@ async function loadQuestions() {
 
 function showReplay(d) {
   replaying = true;
+  nexusOriginal = d;
   if (d.patient) $("patient").value = d.patient;  // show the patient this run was made for
   document.querySelectorAll(".examples .ex").forEach(x => x.classList.toggle("sel", String(x.dataset.ex) === String(d.example)));
   const speed = d.speed === 0 ? "instantly" : `at ${d.speed}x speed`;
@@ -596,6 +689,8 @@ function clearReplay() {
   $("l-rate").textContent = "checks per second";
   $("st-first").style.display = "none";
   $("l-cost").textContent = "this run cost";
+  // live calls after a replay (answer, autopilot) add to the replayed figures; say so
+  if (nexusOriginal) { nexusOriginal = { ...nexusOriginal, followup: true }; scheduleNexus(); }
 }
 
 function resetView() {

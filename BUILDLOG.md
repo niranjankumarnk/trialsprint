@@ -274,3 +274,22 @@ Checked: trace costs sum exactly to the run cost (3-trial run, $0.0177).
 
 Tests: 64 (impact, plan, grounding, chart agent, full autopilot loop with fake
 models, labels).
+
+## Nexus panel (2026-12-16)
+
+Savings: the Fireworks Usage Savings API (`POST /v1/accounts/{id}/usageSavings:query`)
+works with the project key (account found via `GET /v1/accounts`), baseline
+Claude Opus 5.5 at public list prices. It reports per day and model, not per
+run, so the baseline per-token prices are recovered from its rows: 9 daily rows
+fit $4.00 input / $0.20 cache read / $20.00 output per million tokens with zero
+error (price version global-public-list-20261208T180000Z-r44). Cache-write
+tokens never appeared, so they have no rate and would be reported as unpriced.
+
+Check on a 5-trial live run: $0.039 actual vs ~$0.477 estimated on Opus
+(6.3k input, 8.7k cached, 22.5k output tokens); first pass 4.6 s avg, 417
+output tok/s, 9 calls; second pass 2.1 s, 495 tok/s, 3 calls; 2 splitter
+calls, 3 criteria cache hits, 58% of input tokens from the prompt cache. The
+replay of that run showed identical figures, labelled "original run".
+
+No changes to the matcher or scoring. Trace records now carry prompt,
+completion, cached and cache-write tokens. 69 tests.
