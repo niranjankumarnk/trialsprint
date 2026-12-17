@@ -1,10 +1,76 @@
 # TrialSprint
 
-A screening aid that checks one patient against recruiting clinical trials from
-ClinicalTrials.gov, criterion by criterion, and shows **pass / fail / unknown**
-for each criterion as results stream in.
+**Screens an invented patient against recruiting clinical trials, rule by rule,
+and never guesses.** Every eligibility criterion is marked *meets*, *rules out*
+or *missing information*; missing facts become the fewest questions worth
+asking, and a team of agents can follow them up against the patient's chart.
 
-> **Screening aid only. Not medical advice.** Use only invented patient data.
+**Live demo:** https://trialsprint.onrender.com (watch saved runs for free;
+live runs need the owner's passcode)
+
+> **Screening aid only. Not medical advice.** Demo uses invented patient data.
+
+![Results for example patient 1: tier cards, progress, trial grid](docs/screenshot-results.jpg)
+
+## Quickstart
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+cp .env.example .env                       # add FIREWORKS_API_KEY=...
+.venv/bin/uvicorn main:app --port 8000     # open http://localhost:8000
+.venv/bin/python -m pytest -q tests        # 74 tests (offline, plus a few live calls)
+```
+
+## How it works
+
+```mermaid
+flowchart LR
+  P[Patient summary] --> F[Fetch recruiting trials<br/>ClinicalTrials.gov]
+  F --> A[Age/sex pre-filter<br/>no model]
+  A --> S[Criteria splitter<br/>model, cached]
+  S --> R[Code guards<br/>scales, ULN units, wording]
+  R --> M1[Screener, first pass<br/>batches of 10]
+  M1 -->|low confidence| M2[Second pass<br/>high reasoning]
+  M2 -->|disagree| U[Missing + question]
+  M1 --> T[Tiers: closest / need info / not eligible]
+  M2 --> T
+  T --> Q[Fewest questions<br/>ranked by trials they could unlock]
+  Q --> AP
+
+  subgraph AP[Autopilot interview]
+    QA[Questioner<br/>rule] --> CA[Chart agent<br/>model, must quote]
+    CA --> G[Grounding check<br/>code: quote in chart?]
+    G --> SC[Screener re-checks<br/>only touched criteria]
+    SC --> QA
+  end
+```
+
+![Autopilot interview: questioner, chart agent with quotes, screener re-checks](docs/screenshot-autopilot.jpg)
+
+## Results at a glance
+
+| | |
+| --- | --- |
+| Speed | 50 trials (830-910 criteria) in 27-54 s; 294 trials in 140 s |
+| Cost | $0.43-0.60 per 50-trial run; 12-15x below the same tokens on Claude Opus 5.5 (estimate, prices from the Fireworks Usage Savings API) |
+| Accuracy | 49/50 on a hand-labelled set of 50 criteria (see Evaluation) |
+| Consistency | Example 1 run 3 times: identical tier totals, 47/50 trials and 814/860 criteria unchanged |
+| Tests | 74 |
+
+## Honest limits
+
+- **Invented data only.** Patients and the autopilot's charts are written for
+  the demo. The charts contain facts the summary does not, including
+  unfavourable ones; the chart agent may only answer what a chart states.
+- **One condition tested:** non-small cell lung cancer.
+- **Small evaluation, labelled by non-clinicians:** 50 criteria for one
+  invented patient. A clinician review would be the next step.
+- **Not fully deterministic.** Across 3 identical runs, 8 of 860 criteria
+  flipped between meets and rules out; 3 of 50 trials changed tier.
+- **Registry text can be ambiguous.** Exclusions worded as requirements
+  (6 of 3,120 seen) are left as "missing" with a protocol-check note.
+- **Breastfeeding when only "postmenopausal" is stated** stays "missing" (eval
+  row 32); deliberately not tuned.
 
 ## Built with Fireworks Nexus
 
@@ -12,7 +78,7 @@ TrialSprint was built in one coding session with a coding agent connected to
 Fireworks Nexus, using **Nexus Auto** (open + closed weights): Nexus picked the
 model for each turn of the session while the app was designed, written, tested
 and debugged. Usage and savings are shown in the Nexus Analytics and Savings
-dashboards.
+dashboards (screenshots: `docs/nexus-analytics.png`, `docs/nexus-savings.png`).
 
 The app itself calls the Fireworks inference API directly (`llm.py`), also with
 `model="auto"`, so each run routes its calls across the models Fireworks picks
