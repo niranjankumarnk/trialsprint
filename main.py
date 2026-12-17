@@ -333,7 +333,8 @@ async def rank_questions(state: RunState) -> dict:
         if state.score(ti)["fail"]:
             continue  # answering cannot help a trial that already failed
         for ci, r in enumerate(state.results[ti]):
-            if r and r["verdict"] == "unknown" and r["question"] and (ti, ci) not in state.undocumented:
+            if (r and r["verdict"] == "unknown" and r["question"] and (ti, ci) not in state.undocumented
+                    and not r.get("wording_flag")):  # protocol questions are not for the patient's chart
                 items.append((ti, ci))
                 texts.append(r["question"])
 

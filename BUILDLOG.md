@@ -337,3 +337,19 @@ equal each run's cost exactly. The 294-trial run is unchanged (no trace).
 
 Tier counts moved slightly from the first recording (1/13/36, 2/5/43,
 1/9/40): model routing and the second pass vary run to run.
+
+## Wording-conflict rule (2026-12-17)
+
+Found with the autopilot: NCT07619339 lists "Not Pregnant and Not Nursing"
+under exclusions, so "met" ruled the patient out for meeting a requirement.
+A scan of all 3,120 cached exclusions found 6 written as positive requirements
+("Must be > 28 days beyond major surgery", "Adequate washout...", "Patients
+must have recovered...", "Subjects should have an INR...", "Must have not had
+prior systemic therapy within 21 days", "Not Pregnant and Not Nursing").
+"Must not have X" exclusions (17 more) are normal and not matched.
+
+Rule (code, before any model call, like the scale and ULN guards): such a
+criterion is "unknown" with a protocol-check note, never pass or fail, and it
+is kept out of the patient questions and the autopilot. No eval row matches the
+rule. Batched eval after the change: 49/50, same as before (only row 32).
+73 tests.
