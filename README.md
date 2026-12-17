@@ -6,6 +6,27 @@ for each criterion as results stream in.
 
 > **Screening aid only. Not medical advice.** Use only invented patient data.
 
+## Built with Fireworks Nexus
+
+TrialSprint was built in one coding session with a coding agent connected to
+Fireworks Nexus, using **Nexus Auto** (open + closed weights): Nexus picked the
+model for each turn of the session while the app was designed, written, tested
+and debugged. Usage and savings are shown in the Nexus Analytics and Savings
+dashboards.
+
+The app itself calls the Fireworks inference API directly (`llm.py`), also with
+`model="auto"`, so each run routes its calls across the models Fireworks picks
+(e.g. DeepSeek, Kimi and GLM families appear in the stats bar). Model settings:
+
+| Where | Setting |
+| --- | --- |
+| Model | `auto` (Fireworks picks the model per call; the page shows which one answered) |
+| Splitting eligibility into criteria | `reasoning_effort="none"`, `temperature=0` |
+| First-pass criterion checks (batches of up to 10) | default reasoning, `temperature=0` |
+| Second pass for low-confidence criteria | `reasoning_effort="high"`, `temperature=0` |
+| Output | strict JSON asked for in the prompt and parsed by code; malformed batches fall back to single calls |
+| Cost | read from Fireworks `usage.cost` and shown per run on the page |
+
 ## Setup
 
 Requires Python 3.10+ (developed on 3.12).
