@@ -26,6 +26,7 @@ from pydantic import BaseModel, Field
 import demo
 import llm
 import matcher
+import savings
 from criteria import split_criteria
 from matcher import chunks, match_batch, match_criterion, second_pass_report
 from autopilot import ask_chart
@@ -575,6 +576,13 @@ async def download_run(name: str, request: Request):
 async def page_config():
     """Demo-mode settings for the page (no secrets, no spend figures)."""
     return demo.config()
+
+
+@app.get("/savings-basis")
+async def savings_basis():
+    """Claude Opus baseline prices per token, recovered from the Fireworks Usage
+    Savings API (cached 6 h). Only prices: no account usage or spend."""
+    return await savings.basis()
 
 
 @app.get("/healthz")

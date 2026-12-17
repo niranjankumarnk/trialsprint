@@ -118,6 +118,31 @@ shown in the **Agent trace** panel: agent, model, seconds, cost and a note
 (the trial or question). Rule-based steps and cache hits are listed too.
 Per-agent totals sit at the top; the costs add up to the run's cost.
 
+### Nexus panel
+
+Above the results, the **Nexus panel** shows, for the current run:
+
+- **Cost:** the real cost (Fireworks `usage.cost`) next to an **estimate** of
+  the same tokens on Claude Opus 5.5. The Opus prices are not hard-coded: the
+  server reads the account's rows from the Fireworks
+  [Usage Savings API](https://docs.fireworks.ai/api-reference/query-usage-savings)
+  (`savings.py`, `GET /savings-basis`), recovers the baseline per-token prices
+  by least squares, and uses them only if they reproduce every row within
+  0.5% (December 2026: $4 input, $0.20 cached input, $20 output per million
+  tokens). The run's uncached, cached and output tokens come from each call's
+  `usage`. If the API or the fit fails, the line says the estimate is
+  unavailable.
+- **Speed:** average response time and output tokens per second for
+  first-pass and second-pass calls.
+- **Routing:** fast (first-pass) and escalated (second-pass) calls, other
+  model calls by agent, criteria cache hits, prompt-cache share and failed
+  requests when there are any.
+
+Replays rebuild the panel from the saved per-call trace and label it
+"original run". Runs saved before the trace existed (the committed demo runs
+until they are re-recorded) show only their cost, overall response time and
+call count.
+
 ## Public demo mode
 
 Set `PUBLIC_DEMO=1` to run the app as a public demo (off by default):
@@ -233,6 +258,9 @@ curl -N -X POST localhost:8000/autopilot -H 'Content-Type: application/json' -d 
 
 # second-pass report for a run: how often it changed verdicts, models per pass
 curl 'localhost:8000/second-pass?run_id=...'
+
+# Opus baseline prices recovered from the Usage Savings API (cached 6 h)
+curl localhost:8000/savings-basis
 
 # totals since server start: calls, calls per model, latency, tokens, cost, 429s
 curl localhost:8000/stats
