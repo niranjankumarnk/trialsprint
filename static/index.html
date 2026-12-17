@@ -229,6 +229,52 @@
   #v3d-msg:empty { display:none; }
   footer { position:fixed; bottom:0; left:0; right:0; padding:9px; text-align:center; background:#fffbeb; border-top:1px solid #f59e0b; font-weight:600; font-size:13px; z-index:40; }
 
+  /* ---- dashboard tab ---- */
+  #dash { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:14px; }
+  .dcard { border:1px solid var(--line); border-radius:12px; padding:14px 16px; background:#fff; min-width:0; }
+  .dcard.wide { grid-column:1 / -1; }
+  .dcard h2 { margin:0; font-size:15px; } .dcard .sub { color:var(--muted); font-size:12.5px; margin:2px 0 10px; }
+  .dtop { display:flex; justify-content:space-between; gap:10px; align-items:flex-start; flex-wrap:wrap; }
+  .wiflex { display:grid; grid-template-columns:250px minmax(0,1fr); gap:18px; align-items:start; }
+  .wictl label { margin-top:4px; font-weight:600; } .wictl label b { color:var(--accent); font-variant-numeric:tabular-nums; }
+  .wictl input[type=range] { width:100%; accent-color:var(--accent); margin:2px 0 10px; }
+  .wicounts { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin:4px 0 10px; }
+  .wicounts div { border:1px solid var(--line); border-radius:9px; padding:6px 8px; }
+  .wicounts .n { display:block; font-size:21px; font-weight:800; font-variant-numeric:tabular-nums; line-height:1.1; }
+  .wicounts .l { font-size:11px; color:var(--muted); font-weight:600; }
+  #wi-delta { font-size:12.5px; margin-bottom:10px; min-height:18px; } #wi-delta button { all:unset; cursor:pointer; color:var(--accent); font-weight:600; margin-right:6px; }
+  #wi-delta button:focus-visible { outline:2px solid var(--accent); }
+  #wi-reset { font-size:12.5px; padding:6px 10px; }
+  #wi-svg { width:100%; height:310px; display:block; touch-action:none; user-select:none; }
+  #wi-svg .grid { stroke:#eef1f5; } #wi-svg .ax { fill:var(--muted); font-size:11px; } #wi-svg .axt { fill:#374151; font-size:11.5px; font-weight:600; }
+  #wi-svg .region { fill:rgba(21,128,61,.08); stroke:var(--pass); stroke-width:1.5; stroke-dasharray:5 4; cursor:move; }
+  #wi-svg .handle { fill:#fff; stroke:var(--accent); stroke-width:3; cursor:nwse-resize; }
+  #wi-svg .rlabel { fill:var(--pass); font-size:11.5px; font-weight:700; pointer-events:none; }
+  .wdot { stroke:#fff; stroke-width:2; cursor:pointer; transition:transform .45s cubic-bezier(.2,.7,.3,1), fill .3s ease; }
+  .wdot.closest { fill:var(--pass); } .wdot.need { fill:var(--need); }
+  .wdot.changed { stroke:#111827; stroke-width:2.5; }
+  .wdot:hover { stroke:var(--accent); stroke-width:3; }
+  .seg.mini { display:inline-grid; grid-template-columns:auto auto; } .seg.mini button { padding:5px 10px; font-size:12px; }
+  .hbar { all:unset; box-sizing:border-box; display:grid; grid-template-columns:150px minmax(0,1fr) 42px; gap:8px; align-items:center; width:100%; padding:4px 4px; border-radius:7px; cursor:pointer; font-size:12.5px; }
+  .hbar:hover, .hbar.on { background:#f3f6fa; } .hbar:focus-visible { outline:2px solid var(--accent); }
+  .hbar .lab { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:#374151; }
+  .hbar .trk { height:14px; background:#f1f3f6; border-radius:4px; overflow:hidden; }
+  .hbar .trk, .hbar .fill { display:block; }
+  .hbar .fill { height:100%; width:0; border-radius:4px; transition:width .5s cubic-bezier(.2,.7,.3,1); }
+  .hbar .val { text-align:right; font-weight:700; font-variant-numeric:tabular-nums; }
+  .hbar.static { cursor:default; } .hbar.static:hover { background:none; }
+  #bl-list { margin-top:8px; font-size:12.5px; max-height:220px; overflow:auto; }
+  #bl-list .it { all:unset; box-sizing:border-box; display:block; width:100%; padding:6px 8px; border-top:1px solid #f0f2f5; cursor:pointer; }
+  #bl-list .it:hover { background:#f8fafc; } #bl-list .it:focus-visible { outline:2px solid var(--accent); }
+  #bl-list .it b { margin-right:6px; } #bl-list .it span { color:var(--muted); }
+  #cost-svg { width:100%; height:230px; display:block; }
+  #cost-svg .grid { stroke:#eef1f5; } #cost-svg .ax { fill:var(--muted); font-size:11px; } #cost-svg .lbl { fill:var(--ink); font-size:12px; font-weight:700; }
+  #cost-svg .lbl2 { fill:var(--muted); font-size:11px; }
+  #dtip { position:fixed; z-index:60; pointer-events:none; max-width:320px; background:rgba(17,24,39,.95); color:#fff; font-size:12px; line-height:1.45; padding:8px 10px; border-radius:8px; box-shadow:var(--shadow); }
+  #dtip .tt { color:#cbd5e1; display:block; }
+  #dash-empty { padding:36px 12px; text-align:center; color:var(--muted); }
+  @media (max-width: 980px) { #dash { grid-template-columns:minmax(0,1fr); } .wiflex { grid-template-columns:1fr; } .hbar { grid-template-columns:110px minmax(0,1fr) 36px; } }
+
   /* ---- motion & feel: every animation is gated on prefers-reduced-motion ---- */
   .progress { position:relative; }
   #drawer .scrim { backdrop-filter:blur(2.5px); -webkit-backdrop-filter:blur(2.5px); }
@@ -252,10 +298,14 @@
     .logo { background:linear-gradient(135deg,#2563eb,#6d28d9,#2563eb); background-size:220% 220%; animation:logosheen 9s ease infinite; }
     .sq.new { animation:sqpop .32s cubic-bezier(.2,.7,.3,1); }
     .tiercard.pop .n { animation:numpop .38s cubic-bezier(.2,.7,.3,1); }
+    .dcard { animation:rise .45s cubic-bezier(.2,.7,.3,1) backwards; }
+    .dcard:nth-child(2) { animation-delay:.06s; } .dcard:nth-child(3) { animation-delay:.12s; } .dcard:nth-child(4) { animation-delay:.18s; } .dcard:nth-child(5) { animation-delay:.24s; }
     .progress.busy #progbar { background:linear-gradient(90deg,#2563eb,#6d28d9,#2563eb); background-size:200% 100%; animation:slideg 1.3s linear infinite; }
     .progress.busy::after { content:""; position:absolute; inset:0; border-radius:99px;
       background:linear-gradient(90deg,transparent,rgba(37,99,235,.3),transparent); background-size:45% 100%; background-repeat:no-repeat; animation:sweep 1.1s linear infinite; }
   }
+
+  @media (prefers-reduced-motion: reduce) { .wdot, .hbar .fill { transition:none; } }
 
   main.layout > *, .results, .tabpane, .qgrid > * { min-width:0; }  /* let wide rows (trace) scroll instead of stretching */
   @media (max-width: 980px) {
@@ -402,12 +452,66 @@ City: Boston, Massachusetts, USA.</textarea>
       </div>
 
       <nav class="tabs" role="tablist" aria-label="Results">
-        <button type="button" class="on" data-tab="trials" role="tab" aria-selected="true" aria-controls="tab-trials">Trials <span class="badge2" id="b-trials">0</span></button>
+        <button type="button" class="on" data-tab="dash" role="tab" aria-selected="true" aria-controls="tab-dash">Dashboard</button>
+        <button type="button" data-tab="trials" role="tab" aria-selected="false" aria-controls="tab-trials">Trials <span class="badge2" id="b-trials">0</span></button>
         <button type="button" data-tab="questions" role="tab" aria-selected="false" aria-controls="tab-questions">Questions &amp; autopilot <span class="badge2" id="b-questions">–</span></button>
         <button type="button" data-tab="agents" role="tab" aria-selected="false" aria-controls="tab-agents">Agents &amp; Nexus <span class="badge2" id="b-agents">0</span></button>
       </nav>
 
-      <div class="tabpane" id="tab-trials" role="tabpanel" aria-label="Trials">
+      <div class="tabpane" id="tab-dash" role="tabpanel" aria-label="Dashboard">
+        <div id="dash-empty">The dashboard fills in live as a run streams. Pick an example patient on the left, then watch a saved run (free) or run live.</div>
+        <div id="dash" hidden>
+          <section class="dcard wide" aria-labelledby="wi-h">
+            <div class="dtop"><div><h2 id="wi-h">What if the tier rule were different?</h2>
+              <div class="sub">Each dot is a trial that nothing rules out. Drag the green box (or its corner handle), or use the sliders: trials inside the box are closest matches. Click a dot for its rules.</div></div></div>
+            <div class="wiflex">
+              <div class="wictl">
+                <label for="wi-u">Missing rules allowed: at most <b id="wi-uv">4</b></label>
+                <input type="range" id="wi-u" min="0" max="15" step="1" value="4">
+                <label for="wi-p">Rules met: at least <b id="wi-pv">40%</b></label>
+                <input type="range" id="wi-p" min="0" max="100" step="5" value="40">
+                <div class="wicounts" aria-live="polite">
+                  <div><span class="n" id="wi-c" style="color:var(--pass)">0</span><span class="l">Closest</span></div>
+                  <div><span class="n" id="wi-n" style="color:var(--need)">0</span><span class="l">Need info</span></div>
+                  <div><span class="n" id="wi-e" style="color:var(--fail)">0</span><span class="l">Not eligible</span></div>
+                </div>
+                <div id="wi-delta"></div>
+                <button type="button" class="secondary" id="wi-reset">Back to the official rule (4 · 40%)</button>
+                <p class="small muted">A what-if view only. The official tiers above always use the fixed rule (at most 4 missing, at least 40% met), and no trial is re-checked. Not eligible never changes: a rule already rules those trials out.</p>
+              </div>
+              <div><svg id="wi-svg" role="img" aria-label="What-if chart"></svg></div>
+            </div>
+          </section>
+          <section class="dcard" aria-labelledby="bl-h">
+            <div class="dtop"><div><h2 id="bl-h">What decides the trials</h2>
+              <div class="sub" id="bl-sub">Trials ruled out, by the kind of rule. Click a bar to list them.</div></div>
+              <div class="seg mini" role="group" aria-label="Show">
+                <button type="button" id="bl-fail" class="on" aria-pressed="true">Ruled out</button>
+                <button type="button" id="bl-unk" aria-pressed="false">Missing info</button>
+              </div></div>
+            <div id="bl-chart"></div>
+            <div id="bl-list"></div>
+          </section>
+          <section class="dcard" aria-labelledby="fn-h">
+            <h2 id="fn-h">Screening funnel</h2>
+            <div class="sub">From registry search to closest matches. Click a step to see those trials.</div>
+            <div id="fn-chart"></div>
+          </section>
+          <section class="dcard" aria-labelledby="cr-h">
+            <h2 id="cr-h">Cost race, call by call</h2>
+            <div class="sub" id="cr-sub">Running total of this run's model cost, next to the same tokens priced at the Claude Opus estimate. Hover for each call.</div>
+            <svg id="cost-svg" role="img" aria-label="Cost chart"></svg>
+          </section>
+          <section class="dcard" aria-labelledby="md-h">
+            <h2 id="md-h">Model routing</h2>
+            <div class="sub">Which models <code>model="auto"</code> sent this run's calls to, with average response time and cost.</div>
+            <div id="md-chart"></div>
+          </section>
+        </div>
+        <div id="dtip" hidden></div>
+      </div>
+
+      <div class="tabpane" id="tab-trials" role="tabpanel" aria-label="Trials" hidden>
         <div class="viewsw">
           <span id="vw-label">View</span>
           <div class="seg" role="group" aria-labelledby="vw-label">
@@ -511,6 +615,13 @@ let trials = [], order = [], selected = null, runId = null, busy = false, prefil
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const NO_MOTION = matchMedia("(prefers-reduced-motion: reduce)").matches;
+// Dashboard state (the dashboard code is in its own script at the end of the page).
+const DASH = { u: 4, p: 40, mode: "fail", cat: null, fetched: null, pending: false, dots: new Map() };
+function scheduleDash() {  // redraw at most ~6 times a second, and only while the tab is open
+  if (DASH.pending || $("tab-dash").hidden || typeof renderDash !== "function") return;
+  DASH.pending = true;
+  setTimeout(() => { DASH.pending = false; renderDash(); }, 160);
+}
 
 // Tier counts roll up to their new value (and the card pops) instead of jumping.
 function tweenNum(el, to, dash) {
@@ -556,7 +667,8 @@ function badgeFor(t) {
 
 let filter = "all", query = "";
 function visible(t) {
-  if (filter !== "all" && (t.score?.tier || t.score?.status) !== filter) return false;
+  if (filter === "possible") { if (!t.score || t.score.fail) return false; }  // from the dashboard funnel
+  else if (filter !== "all" && (t.score?.tier || t.score?.status) !== filter) return false;
   if (query && !(`${t.nct_id} ${t.title}`.toLowerCase().includes(query))) return false;
   return true;
 }
@@ -612,8 +724,9 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && $("drawer"
 // ---------------------------------------------------------------- tabs, filters, tiers, progress
 function showTab(name) {
   document.querySelectorAll(".tabs button").forEach(b => { b.classList.toggle("on", b.dataset.tab === name); b.setAttribute("aria-selected", String(b.dataset.tab === name)); });
-  ["trials", "questions", "agents"].forEach(n => $(`tab-${n}`).hidden = n !== name);
+  ["dash", "trials", "questions", "agents"].forEach(n => $(`tab-${n}`).hidden = n !== name);
   if (name === "trials" && typeof V3 !== "undefined" && V3.active && V3.ready) { resize3d(); sync3d(); }  // resume 3D
+  if (name === "dash" && typeof renderDash === "function") renderDash();
 }
 document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
 function setFilter(f) {
@@ -672,7 +785,7 @@ let pending = false;
 function schedule() {  // batch redraws to one per animation frame
   if (pending) return;
   pending = true;
-  requestAnimationFrame(() => { pending = false; renderGrid(); renderTiers(); if (selected !== null) renderDetail(); });
+  requestAnimationFrame(() => { pending = false; renderGrid(); renderTiers(); if (selected !== null) renderDetail(); scheduleDash(); });
 }
 
 function handle(event, d) {
@@ -689,6 +802,7 @@ function handle(event, d) {
       $("status").textContent = `${prefilterMsg} Screening ${trials.length} trials${d.cached ? " (registry data from cache)" : ""}...`;
       renderGrid(); renderTiers(); break;
     case "prefilter":
+      DASH.fetched = d.fetched;
       prefilterMsg = `Fetched ${d.fetched} trials; dropped ${d.dropped.length} by registry age/sex (patient: ${d.patient_age ?? "age ?"}, ${d.patient_sex?.toLowerCase() ?? "sex ?"}) before any model call.`;
       $("status").textContent = prefilterMsg; break;
     case "criteria": trials[d.trial].criteria = d.criteria; schedule(); break;
@@ -726,7 +840,7 @@ function handle(event, d) {
       if (d.saved_as && !d.replayed_from) lastSaved = d.saved_as;
       if (d.replayed_from) $("status").textContent = `Replayed ${d.replayed_from}. ` + $("status").textContent;
       setTimeout(() => { trials.forEach(t => delete t.flash); schedule(); }, 2500);
-      renderGrid(); break;
+      renderGrid(); scheduleDash(); break;
     }
   }
   if (selected !== null && (d.trial === selected || event === "done")) renderDetail();
@@ -923,7 +1037,7 @@ function addTrace(d) {
   if (d.error) a.errors++; else if (!nomodel) a.mcalls++;
   if (d.model && !nomodel) a.models.add(d.model);
   if (!traceState.pending) { traceState.pending = true; requestAnimationFrame(() => { traceState.pending = false; renderTrace(); }); }
-  scheduleNexus();
+  scheduleNexus(); scheduleDash();
 }
 const AGENT_ORDER = ["criteria splitter", "screener", "second pass", "question merger", "questioner", "chart agent", "grounding check"];
 function renderTrace() {
@@ -1106,6 +1220,7 @@ function resetView() {
   clearReplay();
   clearError();
   trials = []; order = []; selected = null; runId = null; prefilterMsg = ""; lastSaved = null; prevV.clear(); renderGrid();
+  DASH.fetched = null; DASH.cat = null; scheduleDash();
   renderTiers(); setFilter("all"); $("search").value = ""; query = "";
   $("hl").innerHTML = ""; $("b-questions").textContent = "–"; $("b-questions").classList.remove("hot");
   $("autonote").style.display = "block";
@@ -1616,6 +1731,319 @@ resetView = function () { _resetView3d(); V3.towers.clear(); V3.fitted = false; 
   const prefer3d = saved ? saved === "3d" : (innerWidth >= 1000 && !REDUCE.matches && webglOK());
   setView(prefer3d ? "3d" : "grid");
 })();
+</script>
+<script>
+// ================================================================ Dashboard
+// Five linked views of the same run, all redrawn live while it streams:
+// a what-if for the tier rule (client side only), what decides the trials,
+// the screening funnel, a cost race against the Opus estimate, and routing.
+const SVGNS = "http://www.w3.org/2000/svg";
+function sv(tag, attrs, parent) {
+  const e = document.createElementNS(SVGNS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+function tipAt(ev, html) {
+  const t = $("dtip"); t.innerHTML = html; t.hidden = false;
+  const x = Math.min(ev.clientX + 14, innerWidth - t.offsetWidth - 8);
+  const y = ev.clientY + 18 + t.offsetHeight > innerHeight ? ev.clientY - t.offsetHeight - 12 : ev.clientY + 18;
+  t.style.left = `${x}px`; t.style.top = `${y}px`;
+}
+function tipHide() { $("dtip").hidden = true; }
+const TNAME = { "closest match": "closest match", "needs more information": "needs more information", "not eligible": "not eligible" };
+const modelCalls = () => traceState.rows.filter(r => r.model && !/no model/.test(r.model) && !r.error);
+
+function renderDash() {
+  $("dash-empty").hidden = trials.length > 0; $("dash").hidden = !trials.length;
+  if (!trials.length) { DASH.dots.clear(); $("wi-svg").innerHTML = ""; $("bl-chart").innerHTML = ""; $("bl-list").innerHTML = ""; return; }
+  renderWhatIf(); renderBlockers(); renderFunnel(); renderCost(); renderModels();
+}
+addEventListener("resize", () => scheduleDash());
+
+// ---------------- 1. what-if tier rule
+function whatIf(s) {
+  if (!s || !s.total) return null;
+  if (s.fail) return "not eligible";
+  return s.unknown <= DASH.u && s.pass_share >= DASH.p / 100 - 1e-9 ? "closest match" : "needs more information";
+}
+function renderWhatIf() {
+  const svg = $("wi-svg"), W = Math.max(320, svg.clientWidth || 600), H = 310, m = { l: 46, r: 16, t: 14, b: 40 };
+  const iw = W - m.l - m.r, ih = H - m.t - m.b;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const pts = trials.map((t, i) => [t, i]).filter(([t]) => t.score && t.score.total && !t.score.fail);
+  const yMax = Math.max(8, DASH.u + 1, ...pts.map(([t]) => t.score.unknown));
+  const X = p => m.l + p * iw, Y = u => m.t + ih - ((u + 0.5) / (yMax + 1)) * ih;
+  DASH.geo = { m, iw, ih, yMax, W, H };
+  let bg = svg.querySelector("g.bg"), dots = svg.querySelector("g.dots"), fg = svg.querySelector("g.fg");
+  if (!bg) { bg = sv("g", { class: "bg" }, svg); dots = sv("g", { class: "dots" }, svg); fg = sv("g", { class: "fg" }, svg); hookWhatIf(svg); }
+  bg.innerHTML = ""; fg.innerHTML = "";
+  for (let k = 0; k <= 5; k++) {
+    const p = k / 5;
+    sv("line", { class: "grid", x1: X(p), x2: X(p), y1: m.t, y2: m.t + ih }, bg);
+    sv("text", { class: "ax", x: X(p), y: m.t + ih + 15, "text-anchor": "middle" }, bg).textContent = `${k * 20}%`;
+  }
+  const ystep = yMax > 12 ? 4 : 2;
+  for (let u = 0; u <= yMax; u += ystep) {
+    sv("line", { class: "grid", x1: m.l, x2: m.l + iw, y1: Y(u), y2: Y(u) }, bg);
+    sv("text", { class: "ax", x: m.l - 8, y: Y(u) + 4, "text-anchor": "end" }, bg).textContent = u;
+  }
+  sv("text", { class: "axt", x: m.l + iw / 2, y: H - 6, "text-anchor": "middle" }, bg).textContent = "Share of rules met →";
+  sv("text", { class: "axt", x: 13, y: m.t + ih / 2, "text-anchor": "middle", transform: `rotate(-90 13 ${m.t + ih / 2})` }, bg).textContent = "Missing rules →";
+  // the closest-match box: met share >= p (right of the line), missing <= u (below the line)
+  const rx = X(DASH.p / 100), top = Math.max(m.t, Y(DASH.u + 0.5)), bottom = m.t + ih;
+  sv("rect", { class: "region", x: rx, y: top, width: Math.max(0, m.l + iw - rx), height: Math.max(0, bottom - top), "data-drag": "box" }, bg);
+  sv("text", { class: "rlabel", x: Math.min(rx + 8, m.l + iw - 104), y: bottom - 8 }, fg).textContent = "closest matches";
+  sv("circle", { class: "handle", cx: rx, cy: top, r: 8, "data-drag": "handle" }, fg);
+
+  const counts = { "closest match": 0, "needs more information": 0, "not eligible": 0 }, up = [], down = [], stack = {}, seen = new Set();
+  trials.forEach(t => { const w = whatIf(t.score); if (w) counts[w]++; });
+  for (const [t, i] of pts) {
+    const s = t.score, w = whatIf(s), key = t.nct_id;
+    seen.add(key);
+    let c = DASH.dots.get(key);
+    if (!c) {  // new dots rise from the baseline
+      c = sv("circle", { r: 6 }, dots); DASH.dots.set(key, c);
+      c.style.transform = `translate(${X(s.pass_share)}px, ${m.t + ih}px)`;
+    }
+    c.dataset.i = i;
+    const sk = `${Math.round(s.pass_share * 40)}:${s.unknown}`, k = (stack[sk] = (stack[sk] || 0) + 1) - 1;
+    const jx = (k % 3 === 1 ? 7 : k % 3 === 2 ? -7 : 0), jy = -Math.floor(k / 3) * 7;  // fan out dots that share a spot
+    c.setAttribute("class", `wdot ${w === "closest match" ? "closest" : "need"}${w !== s.tier ? " changed" : ""}`);
+    const tr = `translate(${(X(s.pass_share) + jx).toFixed(1)}px, ${(Y(s.unknown) + jy).toFixed(1)}px)`;
+    requestAnimationFrame(() => { c.style.transform = tr; });
+    if (w !== s.tier) (w === "closest match" ? up : down).push(i);
+  }
+  for (const [key, c] of DASH.dots) if (!seen.has(key)) { c.remove(); DASH.dots.delete(key); }
+
+  tweenNum($("wi-c"), counts["closest match"]); tweenNum($("wi-n"), counts["needs more information"]); tweenNum($("wi-e"), counts["not eligible"]);
+  $("wi-uv").textContent = DASH.u; $("wi-pv").textContent = `${DASH.p}%`;
+  const ids = xs => xs.slice(0, 6).map(i => `<button type="button" data-i="${i}">${esc(trials[i].nct_id)}</button>`).join("") + (xs.length > 6 ? ` +${xs.length - 6} more` : "");
+  $("wi-delta").innerHTML = DASH.u === 4 && DASH.p === 40 ? '<span class="muted">This is the official rule.</span>'
+    : !up.length && !down.length ? '<span class="muted">No trial changes tier at this setting.</span>'
+    : (up.length ? `<div><b style="color:var(--pass)">+${up.length} closest</b> vs the official rule: ${ids(up)}</div>` : "")
+      + (down.length ? `<div><b style="color:var(--need)">${down.length} fewer closest</b>: ${ids(down)}</div>` : "")
+      + '<div class="muted small">Dark ring = tier differs from the official rule.</div>';
+  $("wi-delta").querySelectorAll("button").forEach(b => b.onclick = () => openDrawer(+b.dataset.i));
+  svg.setAttribute("aria-label", `Scatter of ${pts.length} trials that nothing rules out, by share of rules met and number of missing rules. `
+    + `With at most ${DASH.u} missing and at least ${DASH.p}% met: ${counts["closest match"]} closest matches, ${counts["needs more information"]} need more information. `
+    + `${counts["not eligible"]} not-eligible trials are not plotted. Use the two sliders to change the rule.`);
+}
+function setWhatIf(u, p) {
+  u = Math.max(0, Math.min(15, Math.round(u))); p = Math.max(0, Math.min(100, Math.round(p / 5) * 5));
+  if (u === DASH.u && p === DASH.p) return;
+  DASH.u = u; DASH.p = p; $("wi-u").value = u; $("wi-p").value = p;
+  renderWhatIf();
+}
+$("wi-u").oninput = () => setWhatIf(+$("wi-u").value, DASH.p);
+$("wi-p").oninput = () => setWhatIf(DASH.u, +$("wi-p").value);
+$("wi-reset").onclick = () => setWhatIf(4, 40);
+function hookWhatIf(svg) {
+  let drag = null;
+  const toData = ev => {
+    const r = svg.getBoundingClientRect(), g = DASH.geo;
+    const x = (ev.clientX - r.left) * g.W / r.width, y = (ev.clientY - r.top) * g.H / r.height;
+    return { p: (x - g.m.l) / g.iw, u: ((g.m.t + g.ih - y) / g.ih) * (g.yMax + 1) - 0.5 };
+  };
+  svg.addEventListener("pointerdown", ev => {
+    const kind = ev.target.dataset && ev.target.dataset.drag;
+    if (!kind) return;
+    drag = { kind, p0: DASH.p, u0: DASH.u, start: toData(ev) };
+    svg.setPointerCapture(ev.pointerId); ev.preventDefault(); tipHide();
+  });
+  svg.addEventListener("pointermove", ev => {
+    if (drag) {
+      const pt = toData(ev);
+      if (drag.kind === "handle") setWhatIf(pt.u - 0.5, pt.p * 100);  // the handle is the box's top-left corner
+      else setWhatIf(drag.u0 + (pt.u - drag.start.u), drag.p0 + (pt.p - drag.start.p) * 100);
+      return;
+    }
+    const tg = ev.target;
+    if (tg.classList && tg.classList.contains("wdot")) {
+      const t = trials[+tg.dataset.i], s = t.score, w = whatIf(s);
+      tipAt(ev, `<b>${esc(t.nct_id)}</b> · ${Math.round(s.pass_share * 100)}% met · ${s.unknown} missing`
+        + `<span class="tt">What-if: ${TNAME[w]}${w !== s.tier ? ` (official: ${TNAME[s.tier]})` : ""}</span><span class="tt">${esc(t.title)}</span>`);
+    } else if (tg.dataset && tg.dataset.drag) tipAt(ev, "Drag to change the rule");
+    else tipHide();
+  });
+  const end = () => { drag = null; };
+  svg.addEventListener("pointerup", end); svg.addEventListener("pointercancel", end);
+  svg.addEventListener("pointerleave", tipHide);
+  svg.addEventListener("click", ev => { if (ev.target.classList && ev.target.classList.contains("wdot")) openDrawer(+ev.target.dataset.i); });
+}
+
+// ---------------- shared horizontal bars (HTML, so widths can glide and rows are focusable)
+function barRows(box, rows, max, onClick) {
+  if (box.firstElementChild && !box.firstElementChild.classList.contains("hbar")) box.innerHTML = "";
+  const keep = new Set();
+  for (const r of rows) {
+    keep.add(r.k);
+    let b = [...box.children].find(x => x.dataset.k === r.k);
+    if (!b) {
+      b = document.createElement(onClick ? "button" : "div");
+      if (onClick) { b.type = "button"; b.onclick = () => onClick(r.k); }
+      b.className = onClick ? "hbar" : "hbar static"; b.dataset.k = r.k;
+      b.innerHTML = '<span class="lab"></span><span class="trk"><span class="fill"></span></span><span class="val"></span>';
+    }
+    box.appendChild(b);  // keeps sorted order; moving an element keeps its transition
+    const lab = b.querySelector(".lab"); lab.textContent = r.label; lab.title = r.label;
+    b.querySelector(".val").textContent = r.v;
+    const f = b.querySelector(".fill"), w = `${max ? (100 * r.v / max).toFixed(1) : 0}%`;
+    f.style.background = r.color;
+    if (f.style.width !== w) requestAnimationFrame(() => { f.style.width = w; });
+    b.classList.toggle("on", !!r.on);
+    if (onClick) b.setAttribute("aria-pressed", String(!!r.on));
+    if (r.aria) b.setAttribute("aria-label", r.aria);
+    if (r.tip) { b.onmousemove = ev => tipAt(ev, r.tip); b.onmouseleave = tipHide; }
+  }
+  [...box.children].forEach(b => { if (!keep.has(b.dataset.k)) b.remove(); });
+}
+
+// ---------------- 2. what decides the trials
+// First match wins, so the specific kinds come before the broad ones.
+const CATS = [
+  ["Pregnancy & contraception", /pregnan|breast-?feed|nursing|lactat|contracept|childbearing/i],
+  ["Brain metastases", /brain|\bcns\b|central nervous|leptomening|intracranial/i],
+  ["Biomarkers & mutations", /egfr|\balk\b|ros1|kras|braf|\bmet\b|\bret\b|her2|ntrk|pd-?l1|mutation|fusion|rearrang|biomarker|amplification/i],
+  ["Performance status", /ecog|karnofsky|performance status/i],
+  ["Labs & organ function", /neutrophil|\banc\b|platelet|h(a)?emoglobin|creatinine|bilirubin|\bast\b|\balt\b|clearance|\binr\b|organ function|hepatic|renal|liver function|laborator/i],
+  ["Other illnesses", /autoimmune|infection|\bhiv\b|hepatitis|cardiac|heart|myocard|pneumonitis|interstitial|diabetes|malignanc|disorder|allerg|hypersensitiv|transplant/i],
+  ["Consent & logistics", /consent|willing|comply|follow-up|geograph|travel/i],
+  ["Prior treatment", /prior|previous|received|pretreated|treatment-na|na[iï]ve|line of|chemotherapy|immunotherapy|radiotherapy|radiation|surgery|resection|inhibitor|therapy/i],
+  ["Stage & histology", /stage|histolog|squamous|adenocarcinoma|small cell|measurable|recist|resectable|metasta|nsclc|diagnos/i],
+  ["Age", /\bage\b|years old|aged/i],
+];
+const catOf = text => (CATS.find(([, re]) => re.test(text)) || ["Other"])[0];
+function renderBlockers() {
+  const fail = DASH.mode === "fail", agg = {};
+  trials.forEach((t, i) => {
+    if (!t.score || !t.criteria) return;
+    if (!fail && t.score.fail) return;  // missing info only matters while a trial is still possible
+    t.criteria.forEach((c, ci) => {
+      const r = t.results[ci];
+      if (!r || r.verdict !== (fail ? "fail" : "unknown")) return;
+      const m = agg[catOf(c.text)] ??= new Map();
+      if (!m.has(i)) m.set(i, c.text);  // count each trial once per kind; keep its first such rule
+    });
+  });
+  const rows = Object.entries(agg).sort((a, b) => b[1].size - a[1].size);
+  if (DASH.cat && !agg[DASH.cat]) DASH.cat = null;
+  $("bl-sub").textContent = fail ? "Trials ruled out, by the kind of rule that ruled them out. Click a bar to list them."
+                                 : "Still-possible trials with missing information, by the kind of rule. These are what the questions ask.";
+  if (!rows.length) { $("bl-chart").innerHTML = `<div class="muted small">${fail ? "No trial is ruled out yet." : "No missing information yet."}</div>`; $("bl-list").innerHTML = ""; return; }
+  const what = fail ? "ruled out" : "with information missing";
+  barRows($("bl-chart"), rows.map(([k, m]) => ({ k, label: k, v: m.size, color: fail ? "var(--fail)" : "var(--unk)", on: DASH.cat === k,
+    aria: `${k}: ${plural(m.size, "trial")} ${what}. ${DASH.cat === k ? "Listed below." : "Press to list them."}` })),
+    rows[0][1].size, k => { DASH.cat = DASH.cat === k ? null : k; renderBlockers(); });
+  const sel = agg[DASH.cat];
+  $("bl-list").innerHTML = sel ? [...sel].map(([i, txt]) => `<button type="button" class="it" data-i="${i}"><b>${esc(trials[i].nct_id)}</b><span>${esc(txt.length > 150 ? txt.slice(0, 150) + "…" : txt)}</span></button>`).join("") : "";
+  $("bl-list").querySelectorAll(".it").forEach(b => b.onclick = () => openDrawer(+b.dataset.i));
+}
+function setBlMode(m) {
+  DASH.mode = m; DASH.cat = null;
+  [["bl-fail", "fail"], ["bl-unk", "unk"]].forEach(([id, v]) => { $(id).classList.toggle("on", m === v); $(id).setAttribute("aria-pressed", String(m === v)); });
+  $("bl-chart").innerHTML = ""; renderBlockers();
+}
+$("bl-fail").onclick = () => setBlMode("fail");
+$("bl-unk").onclick = () => setBlMode("unk");
+
+// ---------------- 3. funnel
+function renderFunnel() {
+  const done = trials.filter(t => t.score), n = k => done.filter(t => tierOf(t) === k).length;
+  const possible = n("closest match") + n("needs more information"), found = Math.max(DASH.fetched ?? trials.length, trials.length);
+  const steps = [
+    ["found", "Found in the registry", found, null, "#93b4ef"],
+    ["kept", "Kept after age and sex", trials.length, "all", "#5b8de6"],
+    ["screened", "Screened rule by rule", done.length, "all", "var(--accent)"],
+    ["possible", "Nothing rules them out", possible, "possible", "var(--need)"],
+    ["closest", "Closest matches", n("closest match"), "closest match", "var(--pass)"],
+  ];
+  const go = { kept: "all", screened: "all", possible: "possible", closest: "closest match" };
+  barRows($("fn-chart"), steps.map(([k, label, v, , color]) => ({ k, label, v, color,
+    aria: `${label}: ${v} trials${go[k] ? ". Press to show them in the trial list." : ""}` })),
+    found, k => { if (!go[k]) return; showTab("trials"); setFilter(go[k]); });
+}
+
+// ---------------- 4. cost race
+const niceMax = v => { if (!(v > 0)) return 0.01; const e = 10 ** Math.floor(Math.log10(v)); return [1, 2, 2.5, 5, 10].map(f => f * e).find(x => x >= v); };
+function renderCost() {
+  const svg = $("cost-svg"), W = Math.max(300, svg.clientWidth || 500), H = 230, m = { l: 50, r: 132, t: 14, b: 26 };
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.innerHTML = "";
+  const calls = modelCalls(), b = savingsBasis, pm = b && b.available ? b.per_million : null;
+  const canBase = !!pm && calls.length && calls.every(r => "pt" in r);
+  if (!calls.length) {
+    sv("text", { class: "ax", x: W / 2, y: H / 2, "text-anchor": "middle" }, svg).textContent =
+      nexusOriginal && !traceState.rows.length ? "This saved run was recorded without per-call figures." : "Waiting for the first model call…";
+    svg.setAttribute("aria-label", "Cost chart: no model calls yet."); return;
+  }
+  let a = 0, o = 0; const A = [0], O = [0];
+  for (const r of calls) {
+    a += r.cost || 0; A.push(a);
+    if (canBase) {
+      const cached = r.cached || 0, cw = r.cache_write || 0;
+      o += ((r.pt - cached - cw) * (pm.input || 0) + cached * (pm.cache_read || 0) + cw * (pm.cache_write || 0) + (r.ct || 0) * (pm.output || 0)) / 1e6;
+      O.push(o);
+    }
+  }
+  const n = calls.length, yMax = niceMax(Math.max(a, o)), iw = W - m.l - m.r, ih = H - m.t - m.b;
+  const X = k => m.l + (k / n) * iw, Y = v => m.t + ih - (v / yMax) * ih;
+  for (let k = 0; k <= 4; k++) {
+    const v = yMax * k / 4;
+    sv("line", { class: "grid", x1: m.l, x2: m.l + iw, y1: Y(v), y2: Y(v) }, svg);
+    sv("text", { class: "ax", x: m.l - 6, y: Y(v) + 4, "text-anchor": "end" }, svg).textContent = money(v).replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "");
+  }
+  sv("text", { class: "ax", x: m.l, y: H - 6 }, svg).textContent = "call 1";
+  sv("text", { class: "ax", x: m.l + iw, y: H - 6, "text-anchor": "end" }, svg).textContent = `call ${n}`;
+  const line = (arr, col) => sv("path", { d: arr.map((v, k) => `${k ? "L" : "M"}${X(k).toFixed(1)},${Y(v).toFixed(1)}`).join(""),
+    fill: "none", stroke: col, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }, svg);
+  const C_RUN = "#2563eb", C_OPUS = "#f47230";
+  if (canBase) line(O, C_OPUS);
+  line(A, C_RUN);
+  // direct labels at the line ends (text in ink; the dot carries the colour)
+  const ya = Y(a), yo = canBase ? Y(o) : null, gap = yo != null && Math.abs(ya - yo) < 30 ? 30 - Math.abs(ya - yo) : 0;
+  const end = (v, y, col, t1, t2) => {
+    sv("circle", { cx: X(n), cy: Y(v), r: 4.5, fill: col, stroke: "#fff", "stroke-width": 2 }, svg);
+    sv("text", { class: "lbl", x: X(n) + 10, y: y }, svg).textContent = t1;
+    sv("text", { class: "lbl2", x: X(n) + 10, y: y + 13 }, svg).textContent = t2;
+  };
+  end(a, ya + gap / 2 + 2, C_RUN, money(a), "this run");
+  if (canBase) end(o, yo - gap / 2 + 2, C_OPUS, `~${money(o)}`, `${opusName()} (est.)`);
+  // crosshair + tooltip
+  const hov = sv("g", {}, svg), hit = sv("rect", { x: m.l, y: m.t, width: iw + 4, height: ih, fill: "transparent" }, svg);
+  hit.addEventListener("pointermove", ev => {
+    const r = svg.getBoundingClientRect(), x = (ev.clientX - r.left) * W / r.width;
+    const k = Math.max(1, Math.min(n, Math.round((x - m.l) / iw * n))), c = calls[k - 1];
+    hov.innerHTML = "";
+    sv("line", { x1: X(k), x2: X(k), y1: m.t, y2: m.t + ih, stroke: "#94a3b8", "stroke-dasharray": "3 3" }, hov);
+    sv("circle", { cx: X(k), cy: Y(A[k]), r: 4.5, fill: C_RUN, stroke: "#fff", "stroke-width": 2 }, hov);
+    if (canBase) sv("circle", { cx: X(k), cy: Y(O[k]), r: 4.5, fill: C_OPUS, stroke: "#fff", "stroke-width": 2 }, hov);
+    tipAt(ev, `<b>Call ${k} of ${n}</b> · ${esc(c.agent)}<span class="tt">${esc(c.model.split("/").pop())} · ${(c.s || 0).toFixed(1)} s · ${money(c.cost || 0)}</span>`
+      + `<span class="tt">Running total: ${money(A[k])}${canBase ? ` · ${esc(opusName())} est. ~${money(O[k])}` : ""}</span>`);
+  });
+  hit.addEventListener("pointerleave", () => { hov.innerHTML = ""; tipHide(); });
+  $("cr-sub").textContent = canBase
+    ? `Running total of this run's model cost, next to the same tokens priced at the ${opusName()} rates from the Fireworks Usage Savings API (an estimate). Hover for each call.`
+    : "Running total of this run's model cost. The Opus estimate needs per-call token figures and the Usage Savings API prices.";
+  svg.setAttribute("aria-label", `Cost over ${n} model calls: this run ${money(a)}` + (canBase ? `; the same tokens at ${opusName()} prices about ${money(o)}, ${(o / Math.max(a, 1e-9)).toFixed(0)} times more (estimate).` : "."));
+}
+
+// ---------------- 5. model routing
+function renderModels() {
+  const by = {};
+  for (const r of modelCalls()) {
+    const k = r.model.split("/").pop(), x = by[k] ??= { n: 0, s: 0, cost: 0, agents: {} };
+    x.n++; x.s += r.s || 0; x.cost += r.cost || 0; x.agents[r.agent] = (x.agents[r.agent] || 0) + 1;
+  }
+  const rows = Object.entries(by).sort((a, b) => b[1].n - a[1].n);
+  if (!rows.length) { $("md-chart").innerHTML = `<div class="muted small">${traceState.rows.length || !nexusOriginal ? "Waiting for the first model call…" : "This saved run was recorded without per-call figures."}</div>`; return; }
+  barRows($("md-chart"), rows.map(([k, x]) => {
+    const avg = (x.s / x.n).toFixed(1), who = Object.entries(x.agents).map(([a, c]) => `${a} ${c}`).join(" · ");
+    return { k, label: k, v: x.n, color: "var(--agent)",
+      tip: `<b>${esc(k)}</b><span class="tt">${plural(x.n, "call")} · avg ${avg} s · ${money(x.cost)}</span><span class="tt">${esc(who)}</span>`,
+      aria: `${k}: ${plural(x.n, "call")}, average ${avg} seconds, ${money(x.cost)}. ${who}.` };
+  }), rows[0][1].n);
+}
 </script>
 </body>
 </html>
