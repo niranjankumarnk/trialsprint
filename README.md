@@ -58,6 +58,7 @@ flowchart LR
 | Accuracy | 49/50 on a hand-labelled set of 50 criteria (see Evaluation) |
 | Consistency | Example 1 run 3 times: identical tier totals, 47/50 trials and 814/860 criteria unchanged |
 | Tests | 74 |
+| Accessibility | axe-core: 0 WCAG 2.1 AA violations across all page states |
 
 For the submission: [video script](docs/video-script.md) ·
 [measure the time saved](docs/time-saved.md) · Nexus dashboard screenshots go in
@@ -210,6 +211,19 @@ when the 3D view is opened; without WebGL the page says so and shows the grid.
 3D is the default on wide screens; phones and reduced-motion users start on
 the grid; the choice is remembered. 294 trials (5,775 blocks) render at 60 fps
 using instanced meshes.
+
+### Accessibility
+
+Checked with axe-core 4.10 (WCAG 2.1 A/AA plus best practices) in every state:
+empty page, grid with the help panel open, trial drawer, Questions tab with an
+autopilot conversation, Agents & Nexus tab, Run-live mode and the 3D view: no
+violations. What that took: text and verdict colours darkened to at least
+4.5:1 (squares at least 3:1), the trial drawer is a modal dialog that keeps
+focus inside it (the page behind is inert) and returns focus on close, tabs
+and toggles expose their selected/pressed state, answer boxes are labelled,
+headings do not skip levels, and scrollable logs are keyboard reachable.
+Verdicts never rely on colour alone (✓ ✕ ? in the grid, block size in 3D).
+Not yet tested with a real screen reader.
 
 ### Nexus panel
 
@@ -424,3 +438,7 @@ to fetch fresh trials.
 - The model decides; it can be wrong. Every verdict shows its reason and the model(s) that answered.
 - Second pass: if the two passes disagree, the verdict is "unknown" with a question (the high-effort pass alone was more willing to read "not mentioned" as "not present").
 - Splitting is capped at 60 criteria per trial.
+
+## License
+
+MIT, see [LICENSE](LICENSE).

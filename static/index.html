@@ -11,9 +11,9 @@
 </script>
 <style>
   :root {
-    --bg:#f4f6f9; --card:#fff; --ink:#111827; --muted:#6b7280; --line:#e5e7eb; --line2:#d1d5db;
+    --bg:#f4f6f9; --card:#fff; --ink:#111827; --muted:#5f6672; --line:#e5e7eb; --line2:#d1d5db;
     --accent:#2563eb; --accent-soft:#eff6ff; --agent:#6d28d9; --agent-soft:#f5f3ff;
-    --pass:#16a34a; --pass-soft:#ecfdf3; --fail:#dc2626; --fail-soft:#fef2f2; --unk:#94a3b8; --unk-soft:#f1f5f9;
+    --pass:#15803d; --pass-soft:#ecfdf3; --fail:#b91c1c; --fail-soft:#fef2f2; --unk:#64748b; --unk-soft:#f1f5f9;
     --need:#b45309; --need-soft:#fffbeb; --pending:#e5e7eb;
     --radius:12px; --shadow:0 1px 2px rgba(16,24,40,.06), 0 1px 3px rgba(16,24,40,.08);
   }
@@ -57,7 +57,7 @@
   .examples { display:grid; gap:8px; }
   .examples .ex { text-align:left; background:#fff; color:var(--ink); border:1px solid var(--line2); border-radius:10px; padding:9px 11px; font-weight:400; }
   .examples .ex b { display:block; font-size:13px; }
-  .examples .ex span { display:block; font-size:12px; color:var(--muted); }
+  .examples .ex span { display:block; font-size:12px; color:#4b5563; }
   .examples .ex.sel { border-color:var(--accent); background:var(--accent-soft); box-shadow:0 0 0 1px var(--accent) inset; }
   .examples .ex:disabled { background:#fff; border-color:var(--line2); }
   #patientbox { margin-top:10px; border:1px solid var(--line); border-radius:10px; background:#fafbfc; }
@@ -94,6 +94,8 @@
   .tiercard.on { box-shadow:0 0 0 2px var(--accent) inset; border-color:var(--accent); }
   .progress { height:6px; background:#eef1f5; border-radius:99px; overflow:hidden; margin:12px 0 8px; }
   #progbar { height:100%; width:0; background:linear-gradient(90deg,#2563eb,#6d28d9); transition:width .25s; }
+  #howto { margin:0 0 8px; font-size:13px; } #howto summary { cursor:pointer; color:var(--accent); font-weight:600; font-size:12.5px; }
+  #howto ul { margin:6px 0 4px; padding-left:18px; color:#374151; } #howto li { margin:3px 0; }
   #hl { font-size:13px; color:#374151; display:flex; flex-wrap:wrap; gap:6px 14px; }
   #hl b { font-variant-numeric:tabular-nums; } #hl .save { color:var(--pass); font-weight:700; }
   #status { color:var(--muted); font-size:13px; margin-top:8px; min-height:20px; }
@@ -163,7 +165,7 @@
 
   /* questions & autopilot */
   .qgrid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:18px; align-items:start; }
-  .qgrid h3 { margin:0 0 4px; font-size:15px; } .qgrid .sub { color:var(--muted); font-size:12.5px; margin-bottom:10px; }
+  .qgrid h2 { margin:0 0 4px; font-size:15px; } .qgrid .sub { color:var(--muted); font-size:12.5px; margin-bottom:10px; }
   #plan { background:var(--pass-soft); border:1px solid #bbf7d0; border-radius:10px; padding:10px 12px; margin:0 0 12px; font-size:13.5px; display:none; }
   #plan b.big { font-size:17px; color:var(--pass); }
   .tq { border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin-bottom:8px; }
@@ -183,7 +185,7 @@
   #convo { display:none; margin-top:12px; max-height:520px; overflow:auto; }
   #convo .msg { margin:8px 0; padding:8px 10px; border-radius:10px; background:#fff; border:1px solid #ede9fe; line-height:1.45; font-size:13px; }
   #convo .who, .agentflow .who { display:inline-block; font-size:10.5px; font-weight:700; border-radius:6px; padding:1px 7px; margin-right:6px; color:#fff; }
-  .who.questioner { background:#2563eb; } .who.chart { background:#6d28d9; } .who.screener { background:#16a34a; } .who.grounding { background:#b45309; }
+  .who.questioner { background:#2563eb; } .who.chart { background:#6d28d9; } .who.screener { background:var(--pass); } .who.grounding { background:#b45309; }
   #convo .quote { display:block; color:var(--muted); font-style:italic; margin-top:4px; font-size:12px; }
   #convo .head { font-weight:700; color:#4c1d95; } #convo .end { font-weight:700; color:#4c1d95; border-top:1px solid #ddd6fe; margin-top:8px; padding-top:8px; }
 
@@ -192,9 +194,10 @@
   #nexus .nxhead { font-weight:700; margin-bottom:6px; font-size:14px; } #nexus .nxhead span { font-weight:400; color:var(--muted); font-size:12px; }
   #nexus .row { margin:6px 0; display:block; } #nexus .k { display:inline-block; min-width:78px; color:var(--muted); font-size:12px; font-weight:600; }
   #nexus .big { font-weight:700; color:var(--pass); } #nexus .src { color:var(--muted); font-size:11.5px; margin:1px 0 6px 78px; }
-  #trace h3 { margin:0; font-size:14px; } #trace .sub { color:var(--muted); font-size:12px; margin:2px 0 0; }
+  #trace h2 { margin:0; font-size:14px; } #trace .sub { color:var(--muted); font-size:12px; margin:2px 0 0; }
   #agentchips { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0; font-size:12px; }
   #agentchips .chip { border:1px solid var(--line2); border-radius:99px; padding:3px 10px; background:#f8fafc; } #agentchips .chip b { margin-right:4px; }
+  #tracelist:focus-visible, #convo:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
   #tracelist { max-height:340px; overflow:auto; font-size:11.5px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; border:1px solid var(--line); border-radius:10px; padding:4px 10px; }
   #tracelist div { padding:3px 0; border-bottom:1px dashed #eef1f4; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   #tracelist .ag { display:inline-block; min-width:124px; font-weight:700; } #tracelist .err { color:var(--fail); }
@@ -260,7 +263,7 @@
       <p class="lead">Checks an invented patient against recruiting clinical trials, rule by rule: <b style="color:var(--pass)">meets it</b>, <b style="color:var(--fail)">rules them out</b> or <b style="color:#475569">information missing</b>. It never guesses: missing facts become questions, and agents can follow them up.</p>
     </div>
   </div>
-  <span id="modepill" class="pill"><span class="dot"></span><span id="modetext">Ready</span></span>
+  <span id="modepill" class="pill" role="status"><span class="dot"></span><span id="modetext">Ready</span></span>
 </header>
 <main class="layout">
   <aside class="left">
@@ -288,9 +291,9 @@ City: Boston, Massachusetts, USA.</textarea>
       </details>
 
       <div class="step gap"><span class="num">2</span> Screen</div>
-      <div class="seg" role="tablist" aria-label="Watch or run">
-        <button type="button" id="seg-watch" role="tab">Watch saved run</button>
-        <button type="button" id="seg-live" role="tab">Run live</button>
+      <div class="seg" role="group" aria-label="Watch or run">
+        <button type="button" id="seg-watch" aria-pressed="false">Watch saved run</button>
+        <button type="button" id="seg-live" aria-pressed="false">Run live</button>
       </div>
       <div id="replaybox">
         <label for="saved">Saved run</label>
@@ -308,7 +311,8 @@ City: Boston, Massachusetts, USA.</textarea>
           <label for="passcode">Passcode</label>
           <input type="password" id="passcode" autocomplete="off" placeholder="Needed for live runs only">
         </div>
-        <button id="run" class="bigbtn">Run screening</button>
+        <button id="run" class="bigbtn" aria-describedby="costnote">Run screening</button>
+        <p class="modehint" id="costnote"></p>
         <p class="modehint" id="livenote">Fetches recruiting trials from ClinicalTrials.gov and checks every criterion with Fireworks models.</p>
       </div>
       <details id="settings">
@@ -332,11 +336,21 @@ City: Boston, Massachusetts, USA.</textarea>
       <div id="replaybanner" style="display:none"></div>
       <div class="pad">
         <div id="tierbar" class="tiers">
-          <button type="button" class="tiercard closest" data-f="closest match"><span class="n" id="t-closest">–</span><span class="l">Closest matches</span></button>
-          <button type="button" class="tiercard need" data-f="needs more information"><span class="n" id="t-need">–</span><span class="l">Need more information</span></button>
-          <button type="button" class="tiercard ne" data-f="not eligible"><span class="n" id="t-ne">–</span><span class="l">Not eligible</span></button>
+          <button type="button" class="tiercard closest" data-f="closest match" aria-pressed="false"><span class="n" id="t-closest">–</span><span class="l">Closest matches</span></button>
+          <button type="button" class="tiercard need" data-f="needs more information" aria-pressed="false"><span class="n" id="t-need">–</span><span class="l">Need more information</span></button>
+          <button type="button" class="tiercard ne" data-f="not eligible" aria-pressed="false"><span class="n" id="t-ne">–</span><span class="l">Not eligible</span></button>
         </div>
         <div class="progress" aria-hidden="true"><div id="progbar"></div></div>
+        <details id="howto">
+          <summary>How to read a result</summary>
+          <ul>
+            <li><b>Each eligibility rule</b> of each trial is checked against the patient: <b>meets</b> (✓), <b>rules out</b> (✕) or <b>missing information</b> (?). Missing is used whenever the summary does not settle the rule: TrialSprint never guesses.</li>
+            <li><b>Closest matches</b>: nothing rules the patient out, at most 4 rules are missing and at least 40% are met. <b>Need more information</b>: nothing rules the patient out, but more is missing. <b>Not eligible</b>: at least one rule rules the patient out.</li>
+            <li>Unsure answers get a <b>second, slower check</b>; if the two checks disagree, the rule is marked missing. Click any trial to see every rule, the reason and both checks.</li>
+            <li><b>Fewest questions to ask</b> lists the missing facts that could unlock the most trials. The <b>autopilot</b> asks them of the patient's (invented) chart and must quote it.</li>
+            <li>This is a screening aid, not medical advice; a trial team decides eligibility.</li>
+          </ul>
+        </details>
         <div id="hl"></div>
         <div id="errorbox" role="alert"></div>
         <div id="status">Pick an example patient, then watch a saved run or run live.</div>
@@ -359,13 +373,13 @@ City: Boston, Massachusetts, USA.</textarea>
         </details>
       </div>
 
-      <nav class="tabs" role="tablist">
-        <button type="button" class="on" data-tab="trials" role="tab">Trials <span class="badge2" id="b-trials">0</span></button>
-        <button type="button" data-tab="questions" role="tab">Questions &amp; autopilot <span class="badge2" id="b-questions">–</span></button>
-        <button type="button" data-tab="agents" role="tab">Agents &amp; Nexus <span class="badge2" id="b-agents">0</span></button>
+      <nav class="tabs" role="tablist" aria-label="Results">
+        <button type="button" class="on" data-tab="trials" role="tab" aria-selected="true" aria-controls="tab-trials">Trials <span class="badge2" id="b-trials">0</span></button>
+        <button type="button" data-tab="questions" role="tab" aria-selected="false" aria-controls="tab-questions">Questions &amp; autopilot <span class="badge2" id="b-questions">–</span></button>
+        <button type="button" data-tab="agents" role="tab" aria-selected="false" aria-controls="tab-agents">Agents &amp; Nexus <span class="badge2" id="b-agents">0</span></button>
       </nav>
 
-      <div class="tabpane" id="tab-trials">
+      <div class="tabpane" id="tab-trials" role="tabpanel" aria-label="Trials">
         <div class="viewsw">
           <span id="vw-label">View</span>
           <div class="seg" role="group" aria-labelledby="vw-label">
@@ -375,10 +389,10 @@ City: Boston, Massachusetts, USA.</textarea>
           <span class="small">The grid is the screen-reader friendly view; 3D shows the same data.</span>
         </div>
         <div class="filters">
-          <button type="button" class="chip on" data-f="all">All</button>
-          <button type="button" class="chip" data-f="closest match">Closest</button>
-          <button type="button" class="chip" data-f="needs more information">Need info</button>
-          <button type="button" class="chip" data-f="not eligible">Not eligible</button>
+          <button type="button" class="chip on" data-f="all" aria-pressed="true">All</button>
+          <button type="button" class="chip" data-f="closest match" aria-pressed="false">Closest</button>
+          <button type="button" class="chip" data-f="needs more information" aria-pressed="false">Need info</button>
+          <button type="button" class="chip" data-f="not eligible" aria-pressed="false">Not eligible</button>
           <input type="search" id="search" placeholder="Search NCT ID or title" aria-label="Search trials">
         </div>
         <div class="legend">
@@ -412,29 +426,29 @@ City: Boston, Massachusetts, USA.</textarea>
         </div>
       </div>
 
-      <div class="tabpane" id="tab-questions" hidden>
+      <div class="tabpane" id="tab-questions" role="tabpanel" aria-label="Questions and autopilot" hidden>
         <div class="qgrid" id="topq">
           <div>
-            <h3>Fewest questions to ask</h3>
+            <h2>Fewest questions to ask</h2>
             <div class="sub">TrialSprint does not guess missing facts. The questions whose answers could unlock the most trials come first. Answer one and only the affected criteria are re-checked.</div>
             <div id="plan"></div>
             <div id="interview"></div>
             <div id="tqlist"><div class="muted small">Questions appear after a run.</div></div>
           </div>
           <div class="agentcard">
-            <h3 style="color:#4c1d95">Autopilot interview</h3>
+            <h2 style="color:#4c1d95">Autopilot interview</h2>
             <div class="agentflow"><span class="who questioner">Questioner</span>→<span class="who chart">Chart agent</span>→<span class="who grounding">Grounding check</span>→<span class="who screener">Screener</span></div>
             <div id="autobox" style="display:none">
               <button id="autopilot" style="margin-top:10px">Run autopilot interview</button>
               <div class="sub2">The questioner asks the best question, the chart agent answers from the invented patient's fuller chart and must quote it, code checks the quote, and the screener re-checks. Repeats until no question can unlock more trials.</div>
             </div>
             <div id="autonote" class="small" style="color:#5b21b6;margin-top:8px">Available for the three example patients once questions are loaded.</div>
-            <div id="convo"></div>
+            <div id="convo" tabindex="0" role="log" aria-label="Autopilot conversation"></div>
           </div>
         </div>
       </div>
 
-      <div class="tabpane" id="tab-agents" hidden>
+      <div class="tabpane" id="tab-agents" role="tabpanel" aria-label="Agents and Nexus" hidden>
         <div id="nexus" style="display:none">
           <div class="nxhead">Nexus panel <span id="nx-label"></span></div>
           <div class="row" id="nx-save"></div>
@@ -443,10 +457,10 @@ City: Boston, Massachusetts, USA.</textarea>
           <div class="row" id="nx-route"></div>
         </div>
         <div id="trace">
-          <h3>Agent trace <span id="tracecount" style="font-weight:400;color:var(--muted);font-size:12px"></span></h3>
+          <h2>Agent trace <span id="tracecount" style="font-weight:400;color:var(--muted);font-size:12px"></span></h2>
           <p class="sub">Every step of the run by agent: which model answered, how long it took and what it cost. Rule-based steps and cache hits make no model call.</p>
           <div id="agentchips"></div>
-          <div id="tracelist"></div>
+          <div id="tracelist" tabindex="0" role="log" aria-label="Agent steps, newest first"></div>
         </div>
       </div>
     </div>
@@ -455,10 +469,10 @@ City: Boston, Massachusetts, USA.</textarea>
 
 <div id="drawer" aria-hidden="true">
   <div class="scrim" id="scrim"></div>
-  <aside class="panel" role="dialog" aria-label="Trial detail">
+  <div class="panel" role="dialog" aria-modal="true" aria-label="Trial detail">
     <div class="dhead"><button type="button" class="ghost" id="dclose" aria-label="Close">✕ Close</button></div>
     <div id="detail"></div>
-  </aside>
+  </div>
 </div>
 <footer>Screening aid only. Not medical advice. Demo uses invented patient data.</footer>
 
@@ -525,12 +539,15 @@ function renderGrid() {
 }
 
 // ---------------------------------------------------------------- trial drawer
+const BEHIND_DRAWER = () => [document.querySelector("header.top"), document.querySelector("main.layout"), document.querySelector("footer")];
 function openDrawer(i) {
   selected = i; renderGrid(); renderDetail();
   $("drawer").classList.add("open"); $("drawer").setAttribute("aria-hidden", "false");
+  BEHIND_DRAWER().forEach(el => el && (el.inert = true));  // focus and screen readers stay in the dialog
   $("dclose").focus();
 }
 function closeDrawer() {
+  BEHIND_DRAWER().forEach(el => el && (el.inert = false));
   $("drawer").classList.remove("open"); $("drawer").setAttribute("aria-hidden", "true");
   if (typeof V3 !== "undefined" && V3.active) { $("stage3d").focus(); return; }  // back to the 3D view
   const row = document.querySelector(`.trial[data-i="${selected}"]`); if (row) row.focus();
@@ -540,15 +557,15 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && $("drawer"
 
 // ---------------------------------------------------------------- tabs, filters, tiers, progress
 function showTab(name) {
-  document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === name));
+  document.querySelectorAll(".tabs button").forEach(b => { b.classList.toggle("on", b.dataset.tab === name); b.setAttribute("aria-selected", String(b.dataset.tab === name)); });
   ["trials", "questions", "agents"].forEach(n => $(`tab-${n}`).hidden = n !== name);
   if (name === "trials" && typeof V3 !== "undefined" && V3.active && V3.ready) { resize3d(); sync3d(); }  // resume 3D
 }
 document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
 function setFilter(f) {
   filter = f;
-  document.querySelectorAll(".filters .chip").forEach(c => c.classList.toggle("on", c.dataset.f === f));
-  document.querySelectorAll(".tiercard").forEach(c => c.classList.toggle("on", c.dataset.f === f));
+  document.querySelectorAll(".filters .chip").forEach(c => { c.classList.toggle("on", c.dataset.f === f); c.setAttribute("aria-pressed", String(c.dataset.f === f)); });
+  document.querySelectorAll(".tiercard").forEach(c => { c.classList.toggle("on", c.dataset.f === f); c.setAttribute("aria-pressed", String(c.dataset.f === f)); });
   renderGrid();
 }
 document.querySelectorAll(".filters .chip").forEach(c => c.onclick = () => setFilter(c.dataset.f));
@@ -974,7 +991,7 @@ async function loadQuestions() {
     $("tqlist").innerHTML = `<div class="sub">From ${d.unknowns_considered} unknown criteria, merged into questions. Best first.</div>` + d.questions.map(q => `
       <div class="tq ${q.id === nextId ? "next" : ""}"><div>${q.id === nextId ? '<span class="nexttag">Ask next</span>' : ""}<span class="txt">${esc(q.question)}</span></div>
         <div class="meta">${q.unlocks ? `<span class="unlock" title="${esc(q.unlock_trials.join(", "))}">could unlock ${q.unlocks} closest match${q.unlocks === 1 ? "" : "es"}</span> · ` : ""}decides ${q.count} criteri${q.count === 1 ? "on" : "a"} in ${q.trials} trial${q.trials === 1 ? "" : "s"}</div>
-        <form data-id="${esc(q.id)}" data-q="${esc(q.question)}"><input type="text" placeholder="Type the answer..." required><button>Apply</button></form></div>`).join("");
+        <form data-id="${esc(q.id)}" data-q="${esc(q.question)}"><input type="text" placeholder="Type the answer..." required aria-label="Answer: ${esc(q.question)}"><button>Apply</button></form></div>`).join("");
     document.querySelectorAll(".tq form").forEach(f => f.onsubmit = async e => {
       e.preventDefault();
       if (busy) return;
@@ -1153,10 +1170,18 @@ function clearError() { $("errorbox").style.display = "none"; $("errorbox").inne
 // ---------------------------------------------------------------- watch / live, patient preview
 function setScreenMode(m) {
   $("seg-watch").classList.toggle("on", m === "watch"); $("seg-live").classList.toggle("on", m === "live");
+  $("seg-watch").setAttribute("aria-pressed", String(m === "watch")); $("seg-live").setAttribute("aria-pressed", String(m === "live"));
   $("replaybox").style.display = m === "watch" ? "block" : "none";
   $("livebox").style.display = m === "live" ? "block" : "none";
 }
 $("seg-watch").onclick = () => setScreenMode("watch");
+// Cost before running: per-trial range from the recorded 50-trial example runs ($0.43-0.60).
+function updateCostNote() {
+  const n = Math.max(1, +$("ntrials").value || 50), lo = n * 0.43 / 50, hi = n * 0.60 / 50;
+  const f = x => x < 0.1 ? x.toFixed(2) : x.toFixed(2);
+  $("costnote").textContent = `Estimated model cost for ${n} trial${n === 1 ? "" : "s"}: about $${f(lo)}-$${f(hi)} (from recorded runs; batched mode). Takes about 30-60 s.`;
+}
+$("ntrials").addEventListener("input", updateCostNote);
 $("seg-live").onclick = () => setScreenMode("live");
 
 const EX_LABEL = { 1: "Example 1 · 62 F · stage IV adenocarcinoma, KRAS G12C", 2: "Example 2 · 54 M · stage IIIA, EGFR exon 19, untreated",
@@ -1193,6 +1218,7 @@ async function loadConfig() {
 }
 
 updatePreview();
+updateCostNote();
 loadConfig().then(loadSaved);
 </script>
 <script>
