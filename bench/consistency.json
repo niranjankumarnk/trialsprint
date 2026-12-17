@@ -1,0 +1,51 @@
+{
+ "example": 1,
+ "runs": 3,
+ "trials_per_run": 50,
+ "cost_usd": 1.471,
+ "tier_counts_per_run": [
+  {
+   "closest match": 1,
+   "needs more information": 14,
+   "not eligible": 35
+  },
+  {
+   "closest match": 1,
+   "needs more information": 14,
+   "not eligible": 35
+  },
+  {
+   "closest match": 1,
+   "needs more information": 14,
+   "not eligible": 35
+  }
+ ],
+ "trials_compared": 50,
+ "trials_same_tier": 47,
+ "trials_same_tier_share": 0.94,
+ "trials_that_changed_tier": {
+  "NCT06332755": [
+   "not eligible",
+   "not eligible",
+   "needs more information"
+  ],
+  "NCT06644066": [
+   "needs more information",
+   "not eligible",
+   "not eligible"
+  ],
+  "NCT06749860": [
+   "not eligible",
+   "needs more information",
+   "not eligible"
+  ]
+ },
+ "criteria_compared": 860,
+ "criteria_same_verdict": 814,
+ "criteria_same_verdict_share": 0.947,
+ "verdict_flips": {
+  "pass / unknown": 34,
+  "fail / pass": 8,
+  "fail / unknown": 4
+ }
+}

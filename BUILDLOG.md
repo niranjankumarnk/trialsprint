@@ -353,3 +353,21 @@ criterion is "unknown" with a protocol-check note, never pass or fail, and it
 is kept out of the patient questions and the autopilot. No eval row matches the
 rule. Batched eval after the change: 49/50, same as before (only row 32).
 73 tests.
+
+## Run-to-run consistency (2026-12-17)
+
+`scripts/consistency.py`: Example 1, 50 trials, batched, three fresh runs
+($1.47), compared trial by trial and criterion by criterion
+(`bench/consistency.json`).
+
+- Tier totals identical in all three runs: 1 closest / 14 need info / 35 not eligible.
+- Trials with the same tier in every run: 47/50 (94%). The 3 that moved went
+  between "needs more information" and "not eligible".
+- Criteria with the same verdict in every run: 814/860 (94.7%). Of the 46
+  that flipped, 34 went pass <-> unknown (the cautious direction), 4
+  fail <-> unknown and 8 fail <-> pass. The 8 fail/pass flips are the ones
+  that matter: borderline criteria where routing or the second pass decides
+  differently. Not tuned; reported as a known limit.
+
+Temperature is 0, but model "auto" can route to different models between
+runs, so identical replies are not guaranteed.
