@@ -62,7 +62,7 @@ class RunState:
     groups: dict[str, dict] = field(default_factory=dict)
     batch_size: int = field(default_factory=lambda: matcher.BATCH_SIZE)  # 1 = single-call mode
     example: int | None = None  # example patient number; the autopilot's chart agent needs it
-    undocumented: set = field(default_factory=set)  # (trial, criterion) the chart could not answer
+    undocumented: set = field(default_factory=set)  # (trial, criterion) the autopilot already asked about
 
     def score(self, ti: int) -> dict:
         rows = [{"criterion": c, **r} for c, r in zip(self.criteria[ti], self.results[ti]) if r]
@@ -483,6 +483,9 @@ async def autopilot(req: AutopilotRequest, request: Request):
             before = {s["nct_id"]: s["tier"] for s in state.ranking()}
             await apply_answer(state, group, a["answer"], q)
             after = {s["nct_id"]: s["tier"] for s in state.ranking()}
+            # Criteria the answer did not settle must not come back as a reworded question.
+            state.undocumented.update((ti, ci) for ti, ci in group["members"]
+                                      if (state.results[ti][ci] or {}).get("verdict") == "unknown")
             await q.put(("interview", {
                 "role": "result", "round": rnd, "rechecked": len(group["members"]),
                 "closest_before": sum(t == "closest match" for t in before.values()),

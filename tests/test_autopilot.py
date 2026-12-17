@@ -149,3 +149,28 @@ def test_autopilot_needs_an_example_patient(monkeypatch):
     st = make_state(example=None)
     r = TestClient(main.app).post("/autopilot", json={"run_id": st.id})
     assert r.status_code == 400 and r.json()["detail"]["code"] == "no_chart"
+
+
+def test_answer_that_settles_nothing_is_not_asked_again(monkeypatch):
+    """Example 3 bug: a documented answer left the criteria unknown, and the merged
+    question came back reworded every round. Now each criterion is asked about once."""
+    asked = []
+
+    async def chart_partial(chart, question):
+        asked.append(question)
+        return {"documented": True, "answer": "Willing to consent; not yet signed.", "quote": "q", "rejected": False,
+                "model": "fake"}
+
+    async def still_unknown(patient, crits):
+        return [main.matcher._result("unknown", "still not stated", "Consent given?", "fake") for _ in crits]
+    async def group_like_real(texts):  # the real merger keeps re-merging consent questions, reworded
+        cons = [i for i, t in enumerate(texts) if "consent" in t.lower()]
+        return ([{"question": f"Has she given consent? (wording {len(texts)})", "ids": cons}] if cons else []) + \
+            [{"question": t, "ids": [i]} for i, t in enumerate(texts) if "consent" not in t.lower()]
+    patch_loop(monkeypatch, chart_partial)
+    monkeypatch.setattr(main, "group_questions", group_like_real)
+    monkeypatch.setattr(main, "match_batch", still_unknown)
+    st = make_state()
+    r = TestClient(main.app).post("/autopilot", json={"run_id": st.id, "max_rounds": 6})
+    consent = [q for q in asked if "consent" in q.lower()]
+    assert len(consent) == 1, asked
