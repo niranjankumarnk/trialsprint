@@ -382,3 +382,22 @@ questions the chart could not answer were remembered. Now every criterion the
 autopilot asked about and could not settle is remembered, whatever the answer.
 A test reproduces the bug (fails on the old code, passes now). After the fix
 Example 3 asks 6 different questions and stops; closest matches 1 -> 1.
+
+## 3D constellation view (2026-12-17)
+
+Three.js view added beside the grid (same page, no build step; Three.js 0.160.0
+from jsDelivr through an import map, loaded only when the view opens). Towers
+of criterion blocks on tier rings; towers glide between rings when tiers
+change; instanced meshes (5,775 blocks for the 294-trial run at 60 fps).
+
+Accessibility: grid stays primary for screen readers; size encodes verdicts as
+well as colour; keyboard navigation with focus ring, Enter opens the drawer and
+Escape returns focus to the view; aria-live announcements; reduced motion
+disables rotation and gliding; WebGL failure falls back to the grid; rendering
+stops when the view, its tab or the browser tab is hidden.
+
+Bugs found while testing: the grid legend stayed visible ("hidden" overridden
+by CSS display; added [hidden] { display:none !important }); clicks and hover
+missed every tower because three caches an InstancedMesh bounding sphere once
+(radius -1 when first computed empty) - bounds are now reset after each draw;
+the busy state disabled the new view switch (scoped to the left column).

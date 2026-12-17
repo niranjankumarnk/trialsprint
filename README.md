@@ -12,6 +12,8 @@ live runs need the owner's passcode)
 
 ![Results for example patient 1: tier cards, progress, trial grid](docs/screenshot-results.jpg)
 
+![3D constellation: one tower per trial, rings by tier](docs/screenshot-3d.jpg)
+
 ## Quickstart
 
 ```bash
@@ -187,6 +189,27 @@ Every step of a run, answer or autopilot is streamed as an `agent` event and
 shown in the **Agent trace** panel: agent, model, seconds, cost and a note
 (the trial or question). Rule-based steps and cache hits are listed too.
 Per-agent totals sit at the top; the costs add up to the run's cost.
+
+### 3D constellation (Three.js)
+
+The Trials tab has two views: **Grid** and **3D constellation**. In 3D each
+trial is a tower with one block per criterion, standing on a ring by tier:
+closest matches in the centre, need information in the middle, not eligible
+outside, and trials still being screened at the edge. Blocks light up as
+verdicts stream in, and when an answer or the autopilot changes a trial's tier
+its tower glides to the new ring. Filters and search dim the other towers.
+
+Accessibility: the grid stays the screen-reader friendly view and the 3D view
+mirrors it. Verdicts are shown by block size as well as colour (meets = full
+block, rules out = wide, missing = small). The view is keyboard operable: ←/→
+(or ↑/↓, Home/End) move between trials with a visible focus ring, Enter opens
+the trial's criteria, R resets the camera, P pauses rotation; a live region
+reads each focused trial (tier, rank, counts, title). With "reduce motion" set,
+nothing rotates or glides. Three.js (pinned 0.160.0, from jsDelivr) loads only
+when the 3D view is opened; without WebGL the page says so and shows the grid.
+3D is the default on wide screens; phones and reduced-motion users start on
+the grid; the choice is remembered. 294 trials (5,775 blocks) render at 60 fps
+using instanced meshes.
 
 ### Nexus panel
 
