@@ -371,3 +371,14 @@ rule. Batched eval after the change: 49/50, same as before (only row 32).
 
 Temperature is 0, but model "auto" can route to different models between
 runs, so identical replies are not guaranteed.
+
+## Autopilot loop fix (2026-12-17)
+
+Found while checking which example demos best: on Example 3 the autopilot
+asked the consent question six times. The chart agent answered it (willing to
+consent, not yet signed), the screener rightly kept the criteria unknown, and
+the question merger produced the same question reworded each round. Only
+questions the chart could not answer were remembered. Now every criterion the
+autopilot asked about and could not settle is remembered, whatever the answer.
+A test reproduces the bug (fails on the old code, passes now). After the fix
+Example 3 asks 6 different questions and stops; closest matches 1 -> 1.
