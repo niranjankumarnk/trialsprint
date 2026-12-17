@@ -321,3 +321,19 @@ navigation rebuilt:
 Checked in Chrome: replay, filters, search, drawer (mouse and keyboard),
 questions + live autopilot, wrong-passcode error, demo and non-demo modes, and
 a 390 px phone layout (no sideways overflow). No console errors. 69 tests.
+
+## Demo runs re-recorded with the agent trace (2026-12-16)
+
+Same three example patients, 50 trials, batched, $1.48 in total. Each file now
+carries the per-call trace (about 200 agent steps with tokens), so public
+replays show the Nexus panel and agent trace as "original run". Trace costs
+equal each run's cost exactly. The 294-trial run is unchanged (no trace).
+
+| Example | Time | Requests | Cost | Closest / needs info / not eligible | Opus estimate |
+|---|---|---|---|---|---|
+| 1: stage IV, after treatment | 32.0 s | 154 | $0.453 | 1 / 11 / 38 | ~$5.45 (12x) |
+| 2: stage III, EGFR, untreated | 26.8 s | 168 | $0.600 | 2 / 5 / 43 | |
+| 3: stage IV squamous, 2 prior lines | 54.1 s | 163 | $0.428 | 1 / 7 / 42 | |
+
+Tier counts moved slightly from the first recording (1/13/36, 2/5/43,
+1/9/40): model routing and the second pass vary run to run.
