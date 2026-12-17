@@ -37,11 +37,12 @@ def _norm(q: str) -> str:
 async def _group_call(questions: list[str]) -> list[dict]:
     listing = "\n".join(f"{i}. {q}" for i, q in enumerate(questions, 1))
     try:
-        data, _ = await llm.chat_json(
-            [{"role": "system", "content": SYSTEM}, {"role": "user", "content": listing}],
-            max_tokens=8000,
-            reasoning_effort="none",
-        )
+        with llm.agent("question merger", f"{len(questions)} questions"):
+            data, _ = await llm.chat_json(
+                [{"role": "system", "content": SYSTEM}, {"role": "user", "content": listing}],
+                max_tokens=8000,
+                reasoning_effort="none",
+            )
         raw = data.get("groups", [])
     except Exception:  # noqa: BLE001
         raw = []

@@ -81,7 +81,21 @@
   #interview { margin:0 0 8px; font-size:12px; }
   #interview .prog { font-weight:600; margin-bottom:4px; }
   #interview ol { margin:0; padding-left:18px; color:var(--muted); } #interview li { margin:3px 0; }
-  #interview .up { color:#1a7f37; font-weight:600; } #interview .down { color:var(--fail); font-weight:600; }
+  #interview .up { color:#1a7f37; font-weight:600; }
+  #autobox { margin:6px 0 10px; } #autobox button { width:100%; background:#6e40c9; border-color:#6e40c9; color:#fff; font-weight:600; }
+  #autobox .sub2 { color:var(--muted); font-size:11px; margin-top:3px; }
+  #convo { font-size:12px; margin:6px 0 10px; display:none; border:1px solid #d8c8f5; border-radius:8px; padding:8px; background:#fbf8ff; }
+  #convo .msg { margin:5px 0; line-height:1.35; } #convo .who { display:inline-block; font-size:10px; font-weight:700; border-radius:6px; padding:0 5px; margin-right:5px; color:#fff; }
+  .who.questioner { background:#0969da; } .who.chart { background:#6e40c9; } .who.screener { background:#1a7f37; } .who.grounding { background:#9a6700; }
+  #convo .quote { color:var(--muted); font-style:italic; } #convo .head { font-weight:700; margin-bottom:4px; }
+  #convo .end { font-weight:600; border-top:1px solid #e5dcf7; margin-top:6px; padding-top:5px; }
+  #trace { margin-top:12px; } #trace summary { font-weight:700; cursor:pointer; }
+  #agentchips { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; font-size:12px; }
+  #agentchips .chip { border:1px solid #d0d7de; border-radius:10px; padding:2px 8px; background:#f6f8fa; }
+  #agentchips .chip b { margin-right:4px; }
+  #tracelist { max-height:260px; overflow:auto; font-size:11px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
+  #tracelist div { padding:2px 0; border-bottom:1px dashed #eef1f4; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #tracelist .ag { display:inline-block; min-width:118px; font-weight:700; } #tracelist .err { color:var(--fail); } #interview .down { color:var(--fail); font-weight:600; }
   footer { position:fixed; bottom:0; left:0; right:0; padding:10px; text-align:center; background:#fff8c5; border-top:1px solid #d4a72c; font-weight:600; }
 </style>
 </head>
@@ -147,6 +161,11 @@ City: Boston, Massachusetts, USA.</textarea>
       <h3>Fewest questions to ask</h3>
       <div class="sub">TrialSprint does not guess missing facts. After a run, the questions whose answers could unlock the most trials appear here, best first. Answer one at a time and watch the trials re-check.</div>
       <div id="plan"></div>
+      <div id="autobox" style="display:none">
+        <button id="autopilot">Run autopilot interview (agents)</button>
+        <div class="sub2">A questioner agent asks the best question, a chart agent answers from the invented patient's fuller chart (it must quote it), and the screener re-checks. Repeats until no question can unlock more trials.</div>
+      </div>
+      <div id="convo"></div>
       <div id="interview"></div>
       <div id="tqlist"></div>
     </section>
@@ -181,6 +200,12 @@ City: Boston, Massachusetts, USA.</textarea>
       <div id="grid"></div>
     </div>
     <div class="card" id="detail"><span style="color:var(--muted)">Click a trial to see every criterion.</span></div>
+    <details class="card" id="trace" open>
+      <summary>Agent trace <span id="tracecount" style="font-weight:400;color:var(--muted)"></span></summary>
+      <div class="sub" style="color:var(--muted);font-size:12px;margin-top:4px">Every step of the run, by agent: which model answered, how long it took and what it cost. Rule-based agents make no model call.</div>
+      <div id="agentchips"></div>
+      <div id="tracelist"></div>
+    </details>
   </section>
 </main>
 <footer>Screening aid only. Not medical advice. Demo uses invented patient data.</footer>
@@ -293,6 +318,8 @@ function handle(event, d) {
       if (d.verdict !== "skipped") live.checks++;
       trials[d.trial].results[d.index] = d; schedule(); return;
     case "patient": $("patient").value = d.patient; break;
+    case "agent": addTrace(d); return;
+    case "interview": showInterview(d); return;
     case "recheck":
       $("status").textContent = d.message;
       for (const [ti, ci] of d.items) {
@@ -392,7 +419,74 @@ function setBusy(b) {
   b ? startTimer() : stopTimer();
   busy = b; $("run").disabled = b || (demoCfg.public_demo && !demoCfg.live_enabled); $("replay").disabled = b;
   document.querySelectorAll(".tq button").forEach(x => x.disabled = b);
+  $("autopilot").disabled = b;
 }
+
+// ---------------------------------------------------------------- agent trace
+// One record per agent step (model call or rule), streamed as "agent" events.
+const traceState = { rows: [], by: {}, pending: false };
+function resetTrace() { traceState.rows = []; traceState.by = {}; renderTrace(); }
+function addTrace(d) {
+  traceState.rows.push(d);
+  const nomodel = /no model/.test(d.model || "");
+  const a = traceState.by[d.agent] ??= { calls: 0, mcalls: 0, s: 0, cost: 0, errors: 0, models: new Set() };
+  a.calls++; a.s += d.s || 0; a.cost += d.cost || 0;
+  if (d.error) a.errors++; else if (!nomodel) a.mcalls++;
+  if (d.model && !nomodel) a.models.add(d.model);
+  if (!traceState.pending) { traceState.pending = true; requestAnimationFrame(() => { traceState.pending = false; renderTrace(); }); }
+}
+const AGENT_ORDER = ["criteria splitter", "screener", "second pass", "question merger", "questioner", "chart agent", "grounding check"];
+function renderTrace() {
+  const names = Object.keys(traceState.by).sort((a, b) => (AGENT_ORDER.indexOf(a) + 99 * (AGENT_ORDER.indexOf(a) < 0)) - (AGENT_ORDER.indexOf(b) + 99 * (AGENT_ORDER.indexOf(b) < 0)));
+  $("tracecount").textContent = traceState.rows.length ? `· ${traceState.rows.length} steps by ${names.length} agents` : "";
+  $("agentchips").innerHTML = names.map(n => {
+    const a = traceState.by[n];
+    const other = a.calls - a.mcalls - a.errors;  // cache hits and rule-based steps
+    const detail = (a.mcalls ? `avg ${(a.s / a.mcalls).toFixed(1)} s · $${a.cost.toFixed(3)}` : "no model call")
+      + (a.mcalls && other ? ` · ${other} without a model call` : "");
+    return `<span class="chip" title="${esc([...a.models].join(", "))}"><b>${esc(n)}</b>${a.calls} · ${detail}${a.errors ? ` · <span style="color:var(--fail)">${a.errors} failed</span>` : ""}</span>`;
+  }).join("");
+  $("tracelist").innerHTML = traceState.rows.slice(-150).reverse().map(d =>
+    `<div class="${d.error ? "err" : ""}"><span class="ag">${esc(d.agent)}</span> ${esc(d.model || "")}${d.effort ? ` (${esc(d.effort)} effort)` : ""}`
+    + `${d.s ? ` · ${d.s.toFixed(1)} s` : ""}${d.cost ? ` · $${d.cost.toFixed(4)}` : ""}${d.note ? ` · ${esc(d.note)}` : ""}`
+    + `${d.result ? ` → ${esc(d.result)}` : ""}${d.error ? ` → failed (${esc(d.error)})` : ""}</div>`).join("");
+}
+
+// ---------------------------------------------------------------- autopilot conversation
+function showInterview(d) {
+  const c = $("convo"), who = (cls, label) => `<span class="who ${cls}">${label}</span>`;
+  c.style.display = "block";
+  let html = "";
+  if (d.role === "start") html = `<div class="head">Autopilot interview · closest matches now: ${d.closest}</div>`;
+  else if (d.role === "questioner") html = `<div class="msg">${who("questioner", "Questioner")}<b>Round ${d.round}:</b> ${esc(d.question)} <span style="color:var(--muted)">(could unlock ${d.unlocks} · decides ${d.criteria} criteria in ${d.trials} trial${d.trials === 1 ? "" : "s"})</span></div>`;
+  else if (d.role === "chart") {
+    html = d.documented
+      ? `<div class="msg">${who("chart", "Chart agent")}${esc(d.answer)} <span class="quote">“${esc(d.quote)}”</span></div>`
+      : `<div class="msg">${who("chart", "Chart agent")}${esc(d.answer)}</div>`;
+    if (d.rejected) html += `<div class="msg">${who("grounding", "Grounding check")}Rejected: the agent's quote is not in the chart, so its answer is not used.</div>`;
+  }
+  else if (d.role === "result") html = `<div class="msg">${who("screener", "Screener")}`
+    + (d.rechecked ? `re-checked ${d.rechecked} criteri${d.rechecked === 1 ? "on" : "a"} → closest matches ${d.closest_before} → <b>${d.closest_after}</b>${d.ruled_out ? `, <span style="color:var(--fail)">${d.ruled_out} ruled out</span>` : ""}`
+                   : "nothing to re-check; the question will not be asked again") + "</div>";
+  else if (d.role === "end") html = `<div class="end">${esc(d.reason)} Asked ${d.asked} question${d.asked === 1 ? "" : "s"} · closest matches ${d.closest_start} → ${d.closest_end}.</div>`;
+  c.insertAdjacentHTML("beforeend", html);
+  c.scrollTop = c.scrollHeight;
+}
+
+$("autopilot").onclick = async () => {
+  if (busy || !runId) return;
+  if (replaying) {  // the autopilot is live: switch the counters back to live values
+    clearReplay();
+    $("replaybanner").style.display = "block";
+    $("replaybanner").innerHTML = 'Replay of a saved run <span class="sub">· the autopilot interview below is live and uses the model.</span>';
+  }
+  $("convo").innerHTML = ""; $("convo").style.display = "block";
+  setBusy(true);
+  try { await streamSSE("/autopilot", { run_id: runId, max_rounds: 6 }); }
+  catch (e) { showFetchError(e); }
+  setBusy(false);
+  loadQuestions();
+};
 
 // ---------------------------------------------------------------- interview
 // The plan: the fewest questions (up to 3) that could together unlock the most
@@ -401,6 +495,7 @@ function setBusy(b) {
 const interview = { log: [], startClosest: null };
 
 function renderPlan(d) {
+  $("autobox").style.display = d.autopilot && d.questions.length ? "block" : "none";
   const p = d.plan;
   if (!p) { $("plan").style.display = "none"; return; }
   $("plan").style.display = "block";
@@ -510,6 +605,8 @@ function resetView() {
   $("tierbar").style.display = "none";
   $("tqlist").innerHTML = "";
   interview.log = []; interview.startClosest = null; $("interview").innerHTML = ""; $("plan").style.display = "none";
+  $("autobox").style.display = "none"; $("convo").style.display = "none"; $("convo").innerHTML = "";
+  resetTrace();
   $("detail").innerHTML = '<span style="color:var(--muted)">Click a trial to see every criterion.</span>';
   ["s-trials","s-total","s-crit","s-calls"].forEach(id => $(id).textContent = "0"); $("models").innerHTML = "";
   $("dlbox").style.display = "none";
@@ -533,8 +630,10 @@ $("dl").onclick = async () => {
 $("run").onclick = async () => {
   setBusy(true); resetView();
   try {
+    const ex = document.querySelector(".examples .ex.sel")?.dataset.ex;
     await streamSSE("/run", { patient: $("patient").value, condition: $("condition").value,
-                              max_trials: +$("ntrials").value, mode: $("mode").value });
+                              max_trials: +$("ntrials").value, mode: $("mode").value,
+                              example: ex && $("patient").value === EXAMPLES[ex] ? +ex : null });
   } catch (e) { showFetchError(e); }
   setBusy(false);
   loadQuestions();
@@ -579,6 +678,7 @@ document.querySelectorAll(".examples .ex").forEach(b => b.onclick = () => {
 });
 
 const FRIENDLY = {
+  no_chart: ["Autopilot needs an example patient.", "Pick example 1, 2 or 3 (they have an invented chart for the chart agent), run, then start the autopilot."],
   no_api_key: ["The server has no Fireworks API key.", "Add FIREWORKS_API_KEY to the .env file next to main.py, then restart the server."],
   api_key_rejected: ["Fireworks rejected the API key.", "Check FIREWORKS_API_KEY in .env (it may be mistyped or revoked), then restart the server."],
   out_of_credits: ["The Fireworks account is out of credits.", "Add credits in the Fireworks dashboard, then run again. Saved runs can still be replayed."],

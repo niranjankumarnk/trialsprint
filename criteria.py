@@ -48,16 +48,20 @@ def _clean(raw: dict) -> list[dict]:
 async def split_criteria(nct_id: str, eligibility_text: str) -> list[dict]:
     path = _cache_path(nct_id, eligibility_text)
     if path.exists():
-        return json.loads(path.read_text())
+        cached = json.loads(path.read_text())
+        llm.trace({"agent": "criteria splitter", "note": nct_id, "model": "cache (no model)", "s": 0, "cost": 0,
+                   "tokens": 0, "effort": "", "result": f"{len(cached)} criteria from cache"})
+        return cached
 
-    data, _model = await llm.chat_json(
-        [
-            {"role": "system", "content": SYSTEM},
-            {"role": "user", "content": eligibility_text},
-        ],
-        max_tokens=12000,
-        reasoning_effort="none",  # mechanical task; reasoning ate the whole budget on long protocols
-    )
+    with llm.agent("criteria splitter", nct_id):
+        data, _model = await llm.chat_json(
+            [
+                {"role": "system", "content": SYSTEM},
+                {"role": "user", "content": eligibility_text},
+            ],
+            max_tokens=12000,
+            reasoning_effort="none",  # mechanical task; reasoning ate the whole budget on long protocols
+        )
     criteria = _clean(data)
     if criteria:
         CACHE_DIR.mkdir(parents=True, exist_ok=True)

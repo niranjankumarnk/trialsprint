@@ -92,6 +92,37 @@ def spent_today() -> float:
 
 current_run_stats: contextvars.ContextVar[Stats | None] = contextvars.ContextVar("run_stats", default=None)
 
+# Agent trace: callers label each model call with the agent making it (and a
+# short note, e.g. the trial); a run sets trace_sink to receive one record per
+# call (agent, note, model, seconds, cost, tokens), which the page shows live.
+current_agent: contextvars.ContextVar[tuple[str, str]] = contextvars.ContextVar("agent", default=("model", ""))
+trace_sink: contextvars.ContextVar = contextvars.ContextVar("trace_sink", default=None)
+
+
+class agent:
+    """`with llm.agent("screener", "NCT123"):` labels the model calls inside it."""
+
+    def __init__(self, name: str, note: str | None = None):
+        # note=None keeps the enclosing note (e.g. the trial set by the caller)
+        self.value = (name, current_agent.get()[1] if note is None else note)
+
+    def __enter__(self):
+        self._token = current_agent.set(self.value)
+        return self
+
+    def __exit__(self, *exc):
+        current_agent.reset(self._token)
+
+
+def trace(record: dict) -> None:
+    """Send one trace record to the current run, if it listens."""
+    sink = trace_sink.get()
+    if sink is not None:
+        try:
+            sink(record)
+        except Exception:  # noqa: BLE001 - tracing must never break a call
+            log.exception("trace sink failed")
+
 _client: AsyncOpenAI | None = None
 _sem = asyncio.Semaphore(MAX_CONCURRENCY)
 
@@ -189,6 +220,9 @@ async def chat(
                 await asyncio.sleep(min(30, 2 ** attempt) + random.uniform(0, 1))
                 continue
             _count(both, "errors")
+            name, note = current_agent.get()
+            trace({"agent": name, "note": note, "model": "", "s": 0, "cost": 0, "tokens": 0,
+                   "error": type(exc).__name__, "effort": reasoning_effort or ""})
             raise
         usage = resp.usage
         pt = usage.prompt_tokens if usage else 0
@@ -199,6 +233,9 @@ async def chat(
         for s in (GLOBAL_STATS, run_stats):
             if s is not None:
                 s.record(model, latency, pt, ct, cost)
+        name, note = current_agent.get()
+        trace({"agent": name, "note": note, "model": model, "s": round(latency, 2), "cost": round(cost, 5),
+               "tokens": pt + ct, "effort": reasoning_effort or ""})
         choice = resp.choices[0]
         if choice.finish_reason == "length":
             _count(both, "truncated")
