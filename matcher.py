@@ -226,10 +226,42 @@ def cap_cns(patient: str, criterion: dict, r: dict) -> dict:
     return out
 
 
+# Exclusion criteria written as a positive requirement ("Not pregnant and not
+# nursing", "Must be > 28 days beyond major surgery", "Adequate washout"). The
+# registry text files them under exclusions, so "met" would rule the patient out
+# for meeting a requirement. Which reading the protocol means cannot be told
+# from the text, so neither verdict is safe. "Must not have X" is a normal
+# exclusion and is not matched. Found in 6 of 3,120 cached exclusions.
+REQUIREMENT_WORDING = re.compile(r"""^(?:\[[^\]]*\]\s*)?(?:
+    (?:patients?|subjects?|participants?)\s+(?:must|should|shall)\s+(?!not\b)(?:be|have)\b
+  | (?:must|should|shall)\s+(?!not\b)(?:be|have)\b
+  | (?:is|are)\s+willing\b | willing\s+(?:and\s+able\s+)?to\b | able\s+to\b | agrees?\s+to\b
+  | adequate\b
+  | not\s+(?:be\s+)?(?:pregnant|breast[-\s]?feeding|nursing|lactating)\b
+  | negative\s+(?:serum\s+|urine\s+)?pregnancy\s+test\b
+  | (?:has|have)\s+(?:signed|provided|given)\b
+  | signed\s+(?:written\s+)?informed\s+consent\b
+)""", re.I | re.X)
+
+
+def wording_conflict(criterion: dict) -> bool:
+    return criterion.get("type") == "exclusion" and bool(REQUIREMENT_WORDING.search(criterion["text"].strip()))
+
+
 def rule_result(patient: str, criterion: dict) -> dict | None:
-    """Code-level guards (scales, units), applied before any model call. Specific
-    CNS items are handled after the model call instead (cap_cns), so a clear
-    fail elsewhere in the criterion still wins."""
+    """Code-level guards (wording, scales, units), applied before any model call.
+    Specific CNS items are handled after the model call instead (cap_cns), so a
+    clear fail elsewhere in the criterion still wins."""
+    if wording_conflict(criterion):
+        r = _result(
+            "unknown",
+            "Listed as an exclusion but worded as a requirement, so it is unclear whether meeting it rules the "
+            "patient in or out. Not decided by the model; check the protocol wording.",
+            f"Protocol check: is \"{criterion['text'][:120]}\" really an exclusion criterion?",
+            "rule:wording-conflict",
+        )
+        r["wording_flag"] = True  # a protocol question, not a patient question: kept out of Top questions
+        return r
     scale = scale_mismatch(patient, criterion["text"])
     if scale:
         return _result(
