@@ -293,3 +293,31 @@ replay of that run showed identical figures, labelled "original run".
 
 No changes to the matcher or scoring. Trace records now carry prompt,
 completion, cached and cache-write tokens. 69 tests.
+
+## UI/UX redesign (2026-12-16)
+
+Same single HTML page, same element IDs and request flow; layout, styles and
+navigation rebuilt:
+
+- Left: numbered steps. Example patients as cards, the summary collapsed to a
+  one-line preview ("Edit" opens it), a Watch saved run / Run live switch with
+  one primary button each; condition, trial count and mode under Settings.
+- Results: three tier cards (live counts, click to filter), a progress bar and
+  one highlight line (trials, time, criteria, cost, Opus estimate); detailed
+  stats folded under "Run details".
+- Tabs: Trials (filter chips, NCT/title search, ✓ ✕ ? inside the squares so
+  verdicts do not rely on colour), Questions & autopilot (plan and questions
+  beside the agent conversation), Agents & Nexus (panel and trace).
+- Trial detail opens in a side drawer (Esc closes, focus returns to the row);
+  on phones each criterion is a stacked card.
+- Header pill shows Ready / Live / Replay / Autopilot. "unknown" is shown as
+  "missing" everywhere on the page (data unchanged).
+- Honesty fix found while testing: after a replay, live follow-up calls
+  (answers, autopilot) were summed into the headline as if they were the
+  run's figures. The highlight now shows the original run's time and cost
+  plus "+ $X live follow-up", and the Nexus panel says when it covers only
+  the live calls (recordings without a per-call trace).
+
+Checked in Chrome: replay, filters, search, drawer (mouse and keyboard),
+questions + live autopilot, wrong-passcode error, demo and non-demo modes, and
+a 390 px phone layout (no sideways overflow). No console errors. 69 tests.
