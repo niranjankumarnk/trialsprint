@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TrialSprint</title>
+<!-- Three.js is loaded only when the 3D view is opened (pinned version). -->
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+               "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
+</script>
 <style>
   :root {
     --bg:#f4f6f9; --card:#fff; --ink:#111827; --muted:#6b7280; --line:#e5e7eb; --line2:#d1d5db;
@@ -13,6 +18,7 @@
     --radius:12px; --shadow:0 1px 2px rgba(16,24,40,.06), 0 1px 3px rgba(16,24,40,.08);
   }
   * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
   body { margin:0; font:14px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif; color:var(--ink); background:var(--bg); padding-bottom:44px; }
   a { color:var(--accent); }
   :focus-visible { outline:2px solid var(--accent); outline-offset:2px; border-radius:4px; }
@@ -194,6 +200,30 @@
   #tracelist .ag { display:inline-block; min-width:124px; font-weight:700; } #tracelist .err { color:var(--fail); }
   #tracelist:empty::before { content:"Agent steps appear here while a run streams."; color:var(--muted); display:block; padding:10px 0; font-family:system-ui; }
 
+  /* 3D constellation */
+  .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+  .viewsw { display:flex; align-items:center; gap:8px; margin-bottom:10px; font-size:12.5px; color:var(--muted); }
+  .viewsw .seg { display:inline-grid; grid-template-columns:auto auto; }
+  .viewsw .seg button { padding:6px 12px; }
+  #view3d[hidden] { display:none; }
+  .v3d-bar { display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; margin-bottom:8px; font-size:12px; color:var(--muted); }
+  .v3d-bar .grow { flex:1; min-width:220px; }
+  .v3d-bar button { font-size:12px; padding:5px 10px; }
+  #stage3d { position:relative; height:min(68vh,620px); min-height:360px; border:1px solid var(--line); border-radius:12px; overflow:hidden;
+             background:radial-gradient(ellipse at center, #ffffff 0%, #eef2f7 70%); touch-action:none; }
+  #stage3d:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+  #stage3d canvas { display:block; width:100%; height:100%; }
+  #tip3d { position:absolute; pointer-events:none; max-width:300px; background:rgba(17,24,39,.94); color:#fff; font-size:12px; line-height:1.4;
+           padding:8px 10px; border-radius:8px; box-shadow:var(--shadow); transform:translate(-50%, calc(-100% - 12px)); z-index:2; }
+  #tip3d b { font-size:12.5px; } #tip3d .tt { color:#cbd5e1; display:block; margin-top:2px; }
+  .legend3d { position:absolute; left:10px; bottom:10px; background:rgba(255,255,255,.92); border:1px solid var(--line); border-radius:10px;
+              padding:8px 10px; font-size:11.5px; color:#374151; z-index:1; max-width:calc(100% - 20px); }
+  .legend3d .r { display:flex; flex-wrap:wrap; gap:4px 12px; align-items:center; }
+  .legend3d .r + .r { margin-top:4px; }
+  .legend3d i { display:inline-block; vertical-align:middle; margin-right:4px; border-radius:2px; }
+  .ring { display:inline-block; width:12px; height:12px; border-radius:50%; border:3px solid; vertical-align:middle; margin-right:4px; }
+  #v3d-msg { margin:10px 0 0; padding:10px 12px; border-radius:10px; background:var(--need-soft); color:#7c2d12; font-size:13px; }
+  #v3d-msg:empty { display:none; }
   footer { position:fixed; bottom:0; left:0; right:0; padding:9px; text-align:center; background:#fffbeb; border-top:1px solid #f59e0b; font-weight:600; font-size:13px; z-index:40; }
 
   main.layout > *, .results, .tabpane, .qgrid > * { min-width:0; }  /* let wide rows (trace) scroll instead of stretching */
@@ -336,6 +366,14 @@ City: Boston, Massachusetts, USA.</textarea>
       </nav>
 
       <div class="tabpane" id="tab-trials">
+        <div class="viewsw">
+          <span id="vw-label">View</span>
+          <div class="seg" role="group" aria-labelledby="vw-label">
+            <button type="button" id="vw-grid" aria-pressed="true">Grid</button>
+            <button type="button" id="vw-3d" aria-pressed="false">3D constellation</button>
+          </div>
+          <span class="small">The grid is the screen-reader friendly view; 3D shows the same data.</span>
+        </div>
         <div class="filters">
           <button type="button" class="chip on" data-f="all">All</button>
           <button type="button" class="chip" data-f="closest match">Closest</button>
@@ -350,6 +388,28 @@ City: Boston, Massachusetts, USA.</textarea>
           <span>· click a trial for every criterion</span>
         </div>
         <div id="grid"></div>
+        <div id="view3d" hidden>
+          <div class="v3d-bar">
+            <span class="grow" id="v3d-help">Drag to orbit, scroll or pinch to zoom, click a tower for its criteria. Keyboard: focus the view, then ← → to move between trials, Enter to open one, R to reset, P to pause rotation.</span>
+            <button type="button" class="secondary" id="v3d-spin" aria-pressed="true">Pause rotation</button>
+            <button type="button" class="secondary" id="v3d-reset">Reset view</button>
+          </div>
+          <div id="stage3d" tabindex="0" role="application" aria-roledescription="3D trial view" aria-label="3D view of the trials" aria-describedby="v3d-help">
+            <div id="tip3d" hidden></div>
+            <div class="legend3d" aria-hidden="true">
+              <div class="r"><span><span class="ring" style="border-color:var(--pass)"></span>centre: closest matches</span>
+                <span><span class="ring" style="border-color:var(--need)"></span>middle: need info</span>
+                <span><span class="ring" style="border-color:var(--fail)"></span>outer: not eligible</span>
+                <span><span class="ring" style="border-color:#cbd5e1"></span>edge: still screening</span></div>
+              <div class="r">One tower per trial, one block per rule:
+                <span><i style="width:11px;height:11px;background:var(--pass)"></i>meets (full block)</span>
+                <span><i style="width:15px;height:9px;background:var(--fail)"></i>rules out (wide)</span>
+                <span><i style="width:7px;height:7px;background:#64748b"></i>missing (small)</span></div>
+            </div>
+          </div>
+          <div id="live3d" class="sr-only" aria-live="polite"></div>
+          <p id="v3d-msg" role="status"></p>
+        </div>
       </div>
 
       <div class="tabpane" id="tab-questions" hidden>
@@ -441,6 +501,7 @@ function visible(t) {
   return true;
 }
 function renderGrid() {
+  if (typeof V3 !== "undefined" && V3.active) sync3d();
   const shown = order.filter(i => visible(trials[i]));
   $("b-trials").textContent = trials.length;
   if (trials.length && !shown.length) { $("grid").innerHTML = '<div class="nomatch">No trials match this filter.</div>'; return; }
@@ -471,6 +532,7 @@ function openDrawer(i) {
 }
 function closeDrawer() {
   $("drawer").classList.remove("open"); $("drawer").setAttribute("aria-hidden", "true");
+  if (typeof V3 !== "undefined" && V3.active) { $("stage3d").focus(); return; }  // back to the 3D view
   const row = document.querySelector(`.trial[data-i="${selected}"]`); if (row) row.focus();
 }
 $("scrim").onclick = closeDrawer; $("dclose").onclick = closeDrawer;
@@ -480,6 +542,7 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && $("drawer"
 function showTab(name) {
   document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === name));
   ["trials", "questions", "agents"].forEach(n => $(`tab-${n}`).hidden = n !== name);
+  if (name === "trials" && typeof V3 !== "undefined" && V3.active && V3.ready) { resize3d(); sync3d(); }  // resume 3D
 }
 document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
 function setFilter(f) {
@@ -663,7 +726,7 @@ function setBusy(b) {
   busy = b; $("run").disabled = b || (demoCfg.public_demo && !demoCfg.live_enabled); $("replay").disabled = b;
   document.querySelectorAll(".tq button").forEach(x => x.disabled = b);
   $("autopilot").disabled = b;
-  document.querySelectorAll(".examples .ex, .seg button").forEach(x => x.disabled = b);
+  document.querySelectorAll(".examples .ex, .left .seg button").forEach(x => x.disabled = b);
   if (!b && !replaying) setModePill("", trials.length ? "Finished" : "Ready");
 }
 
@@ -1131,6 +1194,332 @@ async function loadConfig() {
 
 updatePreview();
 loadConfig().then(loadSaved);
+</script>
+<script>
+// ================================================================ 3D constellation
+// One tower per trial (one block per criterion), on rings by tier: closest
+// matches in the centre, then need info, not eligible, and trials still being
+// screened at the edge. Verdicts are shown by block size as well as colour.
+// Three.js loads only when this view is opened. The grid stays the accessible
+// view; here, arrow keys move between trials and a live region reads them out.
+const REDUCE = matchMedia("(prefers-reduced-motion: reduce)");
+const V3 = { active: false, ready: false, loading: null, focus: -1, hover: -1, spin: !REDUCE.matches,
+             towers: new Map(), seq: [], blockOwner: [], baseOwner: [], fitted: false, announce: "" };
+const VCOL = { pass: 0x16a34a, fail: 0xdc2626, unknown: 0x64748b, pending: 0xcbd5e1, skipped: 0xe2e8f0, flash: 0x2563eb };
+const TIERCOL = { "closest match": 0x16a34a, "needs more information": 0xb45309, "not eligible": 0xdc2626, pending: 0xcbd5e1 };
+const TIERTXT = { "closest match": "closest match", "needs more information": "needs more information", "not eligible": "not eligible", pending: "still screening" };
+const BG = 0xf1f5f9;
+
+function webglOK() {
+  try { const c = document.createElement("canvas"); return !!(window.WebGLRenderingContext && (c.getContext("webgl2") || c.getContext("webgl"))); }
+  catch (e) { return false; }
+}
+
+async function init3d() {
+  if (V3.ready) return true;
+  if (V3.loading) return V3.loading;
+  V3.loading = (async () => {
+    if (!webglOK()) throw new Error("This browser or device has WebGL turned off, so the 3D view cannot run.");
+    const THREE = await import("three");
+    const { OrbitControls } = await import("three/addons/controls/OrbitControls.js");
+    const stage = $("stage3d");
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.domElement.setAttribute("aria-hidden", "true");
+    stage.prepend(renderer.domElement);
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xf8fafc);
+    scene.fog = new THREE.Fog(0xf8fafc, 40, 110);
+    const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 400);
+    const controls = new OrbitControls(camera, renderer.domElement);
+    Object.assign(controls, { enableDamping: !REDUCE.matches, dampingFactor: 0.08, maxPolarAngle: 1.38, minDistance: 4,
+                              maxDistance: 120, autoRotate: V3.spin, autoRotateSpeed: 0.5 });
+    scene.add(new THREE.HemisphereLight(0xffffff, 0xcbd5e1, 1.15));
+    const sun = new THREE.DirectionalLight(0xffffff, 1.25); sun.position.set(6, 14, 9); scene.add(sun);
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(1, 96), new THREE.MeshStandardMaterial({ color: 0xeef2f7, roughness: 1 }));
+    floor.rotation.x = -Math.PI / 2; floor.position.y = -0.02; scene.add(floor);
+    const rings = {};
+    for (const k of Object.keys(TIERCOL)) {
+      const m = new THREE.Mesh(new THREE.RingGeometry(0.985, 1, 128), new THREE.MeshBasicMaterial({ color: TIERCOL[k], transparent: true, opacity: 0.55, side: THREE.DoubleSide }));
+      m.rotation.x = -Math.PI / 2; m.position.y = 0.002; m.visible = false; scene.add(m); rings[k] = m;
+    }
+    const focusRing = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.06, 10, 48), new THREE.MeshBasicMaterial({ color: VCOL.flash }));
+    focusRing.rotation.x = -Math.PI / 2; focusRing.visible = false; scene.add(focusRing);
+    Object.assign(V3, { THREE, renderer, scene, camera, controls, floor, rings, focusRing, dummy: new THREE.Object3D(),
+                        color: new THREE.Color(), bg: new THREE.Color(BG), ray: new THREE.Raycaster(), ptr: new THREE.Vector2(),
+                        blocks: null, bases: null, cap: 0, capT: 0 });
+    new ResizeObserver(resize3d).observe(stage);
+    resize3d();
+    hookPointer(stage);
+    V3.ready = true;
+    return true;
+  })();
+  try { return await V3.loading; }
+  catch (e) { V3.loading = null; throw e; }
+}
+
+function resize3d() {
+  if (!V3.renderer) return;
+  const r = $("stage3d").getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  V3.renderer.setSize(r.width, r.height, false);
+  V3.camera.aspect = r.width / r.height; V3.camera.updateProjectionMatrix();
+}
+
+function ensureCapacity(nBlocks, nTrials) {
+  const { THREE, scene } = V3;
+  if (!V3.blocks || nBlocks > V3.cap) {
+    if (V3.blocks) { scene.remove(V3.blocks); V3.blocks.dispose(); }
+    V3.cap = Math.max(1024, Math.ceil(nBlocks * 1.5));
+    V3.blocks = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0.05 }), V3.cap);
+    V3.blocks.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    scene.add(V3.blocks);
+  }
+  if (!V3.bases || nTrials > V3.capT) {
+    if (V3.bases) { scene.remove(V3.bases); V3.bases.dispose(); }
+    V3.capT = Math.max(64, Math.ceil(nTrials * 1.5));
+    V3.bases = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.42, 0.46, 0.08, 28), new THREE.MeshStandardMaterial({ roughness: 0.8 }), V3.capT);
+    scene.add(V3.bases);
+  }
+}
+
+const tierOf = t => t.score ? (t.score.tier || t.score.status) : "pending";
+
+// Work out each tower's ring position from the current tiers and display order.
+function sync3d() {
+  if (!V3.ready) return;
+  const groups = { "closest match": [], "needs more information": [], "not eligible": [], pending: [] };
+  for (const i of order) (groups[tierOf(trials[i])] || groups.pending).push(i);
+  let r = 0, outer = 0;
+  const base = { "closest match": 2.6, "needs more information": 5.6, "not eligible": 9, pending: 12.5 };
+  for (const k of Object.keys(groups)) {
+    const n = groups[k].length;
+    r = Math.max(base[k], r + 2.6, n * 1.05 / (2 * Math.PI));  // keep towers about a block-stack apart
+    V3.rings[k].visible = n > 0; V3.rings[k].scale.setScalar(r);
+    groups[k].forEach((i, j) => {
+      const a = (j / Math.max(n, 1)) * Math.PI * 2 + (k === "closest match" ? 0 : k.length * 0.37);
+      const tw = V3.towers.get(i) || { x: Math.cos(a) * 14, z: Math.sin(a) * 14 };
+      tw.tx = Math.cos(a) * r; tw.tz = Math.sin(a) * r;
+      if (REDUCE.matches || !V3.towers.has(i)) { tw.x = tw.tx; tw.z = tw.tz; }
+      V3.towers.set(i, tw);
+    });
+    if (n) outer = r;
+  }
+  for (const i of [...V3.towers.keys()]) if (!trials[i]) V3.towers.delete(i);
+  V3.floor.scale.setScalar(outer + 2.5);
+  V3.seq = [...groups["closest match"], ...groups["needs more information"], ...groups["not eligible"], ...groups.pending];
+  V3.outer = outer;
+  const allScored = trials.length && trials.every(t => t.score);
+  if (trials.length && (!V3.fitted || (allScored && V3.fitted === "early" && !V3.userMoved))) {
+    fitCamera(); V3.fitted = allScored ? "final" : "early";
+  }
+  if (V3.focus >= 0 && !trials[V3.focus]) V3.focus = -1;
+  draw3d();
+  const tc = { c: groups["closest match"].length, n: groups["needs more information"].length, e: groups["not eligible"].length, p: groups.pending.length };
+  $("stage3d").setAttribute("aria-label", trials.length
+    ? `3D view of ${trials.length} trials: ${tc.c} closest, ${tc.n} need information, ${tc.e} not eligible${tc.p ? `, ${tc.p} still screening` : ""}. Use left and right arrow keys to move between trials.`
+    : "3D view of the trials. No results yet.");
+  if (!V3.loop) loop3d();
+}
+
+// Write every block and base into the instanced meshes.
+function draw3d() {
+  const { dummy, color, bg } = V3;
+  let nb = 0;
+  for (const i of V3.seq) nb += (trials[i].criteria || []).length;
+  ensureCapacity(nb, V3.seq.length);
+  V3.blockOwner.length = 0; V3.baseOwner.length = 0;
+  let b = 0;
+  V3.seq.forEach((i, ti) => {
+    const t = trials[i], tw = V3.towers.get(i), dim = !visible(t);
+    const crits = t.criteria || [], perCol = 14, cols = Math.max(1, Math.ceil(crits.length / perCol)), side = Math.ceil(Math.sqrt(cols));
+    crits.forEach((c, k) => {
+      const col = Math.floor(k / perCol), row = k % perCol;
+      const ox = ((col % side) - (side - 1) / 2) * 0.3, oz = (Math.floor(col / side) - (Math.ceil(cols / side) - 1) / 2) * 0.3;
+      const res = t.results[k], v = res ? res.verdict : "pending";
+      const sz = v === "pass" ? [0.24, 0.24, 0.24] : v === "fail" ? [0.34, 0.24, 0.34] : v === "unknown" ? [0.14, 0.14, 0.14]
+               : v === "skipped" ? [0.2, 0.06, 0.2] : [0.18, 0.18, 0.18];
+      dummy.position.set(tw.x + ox, 0.18 + row * 0.27, tw.z + oz);
+      dummy.scale.set(...sz); dummy.rotation.set(0, 0, 0); dummy.updateMatrix();
+      V3.blocks.setMatrixAt(b, dummy.matrix);
+      color.setHex(t.flash?.has(k) ? VCOL.flash : (VCOL[v] ?? VCOL.pending));
+      if (dim) color.lerp(bg, 0.8);
+      V3.blocks.setColorAt(b, color);
+      V3.blockOwner[b++] = i;
+    });
+    dummy.position.set(tw.x, 0.04, tw.z); dummy.scale.set(1, 1, 1); dummy.updateMatrix();
+    V3.bases.setMatrixAt(ti, dummy.matrix);
+    color.setHex(TIERCOL[tierOf(t)] ?? TIERCOL.pending); if (dim) color.lerp(bg, 0.8);
+    V3.bases.setColorAt(ti, color);
+    V3.baseOwner[ti] = i;
+    tw.h = 0.3 + Math.min(crits.length, 14) * 0.27;
+  });
+  V3.blocks.count = b; V3.bases.count = V3.seq.length;
+  for (const m of [V3.blocks, V3.bases]) {
+    m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    m.boundingSphere = null; m.boundingBox = null;  // three caches these once; stale bounds make clicks miss
+  }
+  placeFocus();
+}
+
+function placeFocus() {
+  const tw = V3.towers.get(V3.focus);
+  V3.focusRing.visible = !!tw && V3.focus >= 0;
+  if (tw) V3.focusRing.position.set(tw.x, 0.1, tw.z);
+}
+
+function fitCamera() {
+  const R = Math.max(V3.outer || 6, 4);
+  V3.camera.position.set(0, R * 1.5 + 6, R * 1.75 + 6);
+  V3.controls.target.set(0, 0.8, 0);
+  V3.controls.update();
+}
+
+// Render loop: runs only while the 3D view is open; towers glide to new rings.
+function loop3d() {
+  // stop drawing when the view is closed, its tab is hidden, or the browser tab is in the background
+  if (!V3.active || $("tab-trials").hidden || document.hidden) { V3.loop = null; return; }
+  V3.loop = requestAnimationFrame(loop3d);
+  let moving = false;
+  for (const tw of V3.towers.values()) {
+    const dx = tw.tx - tw.x, dz = tw.tz - tw.z;
+    if (Math.abs(dx) + Math.abs(dz) > 0.01) { tw.x += dx * 0.12; tw.z += dz * 0.12; moving = true; }
+    else { tw.x = tw.tx; tw.z = tw.tz; }
+  }
+  if (moving) draw3d();
+  if (V3.camGoal) {  // ease the orbit centre toward the focused tower
+    V3.controls.target.lerp(V3.camGoal, 0.12);
+    if (V3.controls.target.distanceTo(V3.camGoal) < 0.02) V3.camGoal = null;
+  }
+  V3.controls.autoRotate = V3.spin && V3.hover < 0 && !REDUCE.matches;
+  V3.controls.update();
+  V3.renderer.render(V3.scene, V3.camera);
+  if (V3.tipFor === "focus") positionTip(V3.focus);
+}
+
+// ---------------- pointer: hover tooltip, click opens the trial drawer
+function pick(ev) {
+  const r = $("stage3d").getBoundingClientRect();
+  V3.ptr.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+  V3.ray.setFromCamera(V3.ptr, V3.camera);
+  const hit = V3.ray.intersectObjects([V3.blocks, V3.bases].filter(Boolean), false)[0];
+  if (!hit || hit.instanceId == null) return -1;
+  return (hit.object === V3.blocks ? V3.blockOwner : V3.baseOwner)[hit.instanceId] ?? -1;
+}
+function hookPointer(stage) {
+  let down = null;
+  stage.addEventListener("pointerdown", e => { down = [e.clientX, e.clientY]; V3.userMoved = true; });
+  stage.addEventListener("wheel", () => { V3.userMoved = true; }, { passive: true });
+  stage.addEventListener("pointermove", e => {
+    if (!V3.ready || e.buttons) return;
+    const i = pick(e);
+    V3.hover = i;
+    stage.style.cursor = i >= 0 ? "pointer" : "grab";
+    if (i >= 0) { const r = stage.getBoundingClientRect(); showTip(i, e.clientX - r.left, e.clientY - r.top); V3.tipFor = "hover"; }
+    else if (V3.tipFor === "hover") hideTip();
+  });
+  stage.addEventListener("pointerleave", () => { V3.hover = -1; if (V3.tipFor === "hover") hideTip(); });
+  stage.addEventListener("pointerup", e => {
+    if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return;  // a drag, not a click
+    const i = pick(e);
+    if (i >= 0) { setFocus3d(i, false); openDrawer(i); }
+  });
+}
+
+function tipHTML(i) {
+  const t = trials[i], s = t.score, tier = tierOf(t);
+  return `<b>${esc(t.nct_id)}</b>${t.rank ? ` · rank ${t.rank}` : ""} · ${esc(TIERTXT[tier] || tier)}`
+    + (s ? `<span class="tt">${s.pass} meet · ${s.fail} rule out · ${s.unknown} missing</span>` : "")
+    + `<span class="tt">${esc(t.title)}</span>`;
+}
+function showTip(i, x, y) { const tip = $("tip3d"); tip.innerHTML = tipHTML(i); tip.style.left = `${x}px`; tip.style.top = `${y}px`; tip.hidden = false; }
+function hideTip() { $("tip3d").hidden = true; V3.tipFor = null; }
+function positionTip(i) {
+  const tw = V3.towers.get(i); if (!tw) return hideTip();
+  const v = new V3.THREE.Vector3(tw.x, tw.h + 0.3, tw.z).project(V3.camera);
+  const r = $("stage3d").getBoundingClientRect();
+  const x = (v.x + 1) / 2 * r.width, y = (1 - v.y) / 2 * r.height;
+  if (v.z > 1 || x < 0 || y < 0 || x > r.width || y > r.height) { $("tip3d").hidden = true; return; }
+  showTip(i, x, y);
+}
+
+// ---------------- keyboard: arrows move focus between trials, Enter opens it
+function setFocus3d(i, speak = true) {
+  V3.focus = i; placeFocus();
+  const tw = V3.towers.get(i);
+  if (tw) V3.camGoal = new V3.THREE.Vector3(tw.tx, 0.8, tw.tz);
+  if (REDUCE.matches && V3.camGoal) { V3.controls.target.copy(V3.camGoal); V3.camGoal = null; }
+  V3.tipFor = "focus"; positionTip(i);
+  if (speak) {
+    const t = trials[i], s = t.score, pos = V3.nav().indexOf(i) + 1;
+    $("live3d").textContent = `${t.nct_id}, ${TIERTXT[tierOf(t)] || tierOf(t)}${t.rank ? `, rank ${t.rank}` : ""}`
+      + (s ? `, ${s.pass} meet, ${s.fail} rule out, ${s.unknown} missing` : "") + `. ${t.title}. Trial ${pos} of ${V3.nav().length}. Press Enter for every criterion.`;
+  }
+}
+V3.nav = () => V3.seq.filter(i => visible(trials[i]));
+$("stage3d").addEventListener("keydown", e => {
+  if (!V3.ready) return;
+  const nav = V3.nav(); if (!nav.length) return;
+  let k = nav.indexOf(V3.focus);
+  const go = j => { e.preventDefault(); setFocus3d(nav[(j + nav.length) % nav.length]); };
+  if (e.key === "ArrowRight" || e.key === "ArrowDown") go(k + 1);
+  else if (e.key === "ArrowLeft" || e.key === "ArrowUp") go(k < 0 ? nav.length - 1 : k - 1);
+  else if (e.key === "Home") go(0);
+  else if (e.key === "End") go(nav.length - 1);
+  else if ((e.key === "Enter" || e.key === " ") && V3.focus >= 0) { e.preventDefault(); openDrawer(V3.focus); }
+  else if (e.key === "r" || e.key === "R") { e.preventDefault(); fitCamera(); }
+  else if (e.key === "p" || e.key === "P") { e.preventDefault(); toggleSpin(); }
+});
+$("stage3d").addEventListener("focus", () => {
+  if (V3.focus < 0) $("live3d").textContent = $("stage3d").getAttribute("aria-label");
+});
+$("stage3d").addEventListener("blur", () => { if (V3.tipFor === "focus") hideTip(); });
+
+function toggleSpin() {
+  V3.spin = !V3.spin;
+  $("v3d-spin").setAttribute("aria-pressed", String(V3.spin));
+  $("v3d-spin").textContent = V3.spin ? "Pause rotation" : "Rotate";
+}
+$("v3d-spin").onclick = toggleSpin;
+$("v3d-reset").onclick = () => { if (V3.ready) { fitCamera(); V3.camGoal = null; } };
+if (REDUCE.matches) { V3.spin = false; $("v3d-spin").setAttribute("aria-pressed", "false"); $("v3d-spin").textContent = "Rotate"; }
+
+// ---------------- Grid / 3D switch (choice remembered)
+async function setView(mode) {
+  const want3d = mode === "3d";
+  $("vw-grid").setAttribute("aria-pressed", String(!want3d)); $("vw-3d").setAttribute("aria-pressed", String(want3d));
+  $("vw-grid").classList.toggle("on", !want3d); $("vw-3d").classList.toggle("on", want3d);
+  $("grid").hidden = want3d; $("view3d").hidden = !want3d;
+  document.querySelector("#tab-trials .legend").hidden = want3d;
+  try { localStorage.setItem("trialsprint.view", mode); } catch (e) { /* private mode */ }
+  V3.active = want3d;
+  if (!want3d) return;
+  $("v3d-msg").textContent = V3.ready ? "" : "Loading the 3D view…";
+  try {
+    await init3d();
+    $("v3d-msg").textContent = "";
+    resize3d(); sync3d();
+  } catch (e) {
+    V3.active = false;
+    $("v3d-msg").textContent = `${e.message || "The 3D view could not load."} Showing the grid instead.`;
+    $("grid").hidden = false; document.querySelector("#tab-trials .legend").hidden = false;
+    $("vw-grid").setAttribute("aria-pressed", "true"); $("vw-3d").setAttribute("aria-pressed", "false");
+    $("vw-grid").classList.add("on"); $("vw-3d").classList.remove("on");
+  }
+}
+$("vw-grid").onclick = () => setView("grid");
+document.addEventListener("visibilitychange", () => { if (!document.hidden && V3.active && V3.ready) sync3d(); });
+$("vw-3d").onclick = () => setView("3d");
+// New results: forget the old camera fit and focus.
+const _resetView3d = resetView;
+resetView = function () { _resetView3d(); V3.towers.clear(); V3.fitted = false; V3.userMoved = false; V3.focus = -1; hideTip(); };
+// Default: 3D on larger screens with motion allowed; the grid on phones, with
+// reduced motion, or without WebGL. A saved choice wins.
+(() => {
+  let saved = null; try { saved = localStorage.getItem("trialsprint.view"); } catch (e) { /* ignore */ }
+  const prefer3d = saved ? saved === "3d" : (innerWidth >= 1000 && !REDUCE.matches && webglOK());
+  setView(prefer3d ? "3d" : "grid");
+})();
 </script>
 </body>
 </html>
