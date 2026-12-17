@@ -73,13 +73,26 @@ saved run** under the Run button to play one back (1x, 10x, 50x or instant)
 with no model calls. A replay shows a "Replay of a saved run" banner, and the
 stats bar shows the original run's total time, time to first result and checks
 per second instead of live counters. Replays are re-scored with the current
-tier rules. After a replay, Top questions loads only when you click the
+tier rules. After a replay, the questions load only when you click the
 button, because merging questions uses the model.
 
-After a run, the **Top questions** panel lists the 5 questions that would
-resolve the most unknown criteria in still-possible trials. Type an answer and
-press Apply: the answer is added to the patient summary and only the affected
-criteria are re-checked, live.
+### Fewest questions to ask
+
+TrialSprint never guesses a missing fact, so a run leaves unknowns. Instead of
+a long list, the **Fewest questions to ask** panel turns them into a short
+interview:
+
+- Unknowns from still-possible trials are merged into questions, and each is
+  ranked by how many trials it **could turn into closest matches** if the
+  answer is favourable (`impact.py`, no model calls), then by how many trials
+  and criteria it decides.
+- A headline gives the plan: "Answer 2 questions → up to 2 more closest
+  matches (now 1)". It is a greedy pick of up to 3 questions, best case only.
+- The best question is marked **Ask next**. Type an answer and press Apply:
+  it is added to the patient summary and only the affected criteria are
+  re-checked, live.
+- The interview log shows what each answer actually did ("+1 closest match",
+  "2 ruled out") and the running total of closest matches.
 
 ## Public demo mode
 
@@ -184,7 +197,7 @@ curl -N -X POST localhost:8000/run -H 'Content-Type: application/json' \
 curl localhost:8000/runs
 curl -N -X POST localhost:8000/replay -H 'Content-Type: application/json' -d '{"name": "...json", "speed": 10}'
 
-# top 5 merged questions for a run (run_id comes in the "trials" event)
+# top 5 merged questions, ranked by closest matches they could unlock, plus the plan
 curl -X POST localhost:8000/questions -H 'Content-Type: application/json' -d '{"run_id": "..."}'
 
 # answer one; streams the re-checked criteria (SSE)

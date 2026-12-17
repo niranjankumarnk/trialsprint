@@ -73,6 +73,15 @@
   .tq .count { display:inline-block; min-width:28px; text-align:center; font-weight:700; background:#ddf4ff; color:#0969da; border-radius:10px; padding:0 6px; margin-right:6px; }
   .tq .txt { font-weight:500; } .tq .meta { color:var(--muted); font-size:12px; margin:2px 0 6px; }
   .tq form { display:flex; gap:6px; } .tq input { flex:1; }
+  .tq .unlock { color:#1a7f37; font-weight:600; }
+  .tq.next { background:#f0fff4; border:1px solid #2da44e; border-radius:8px; padding:8px; margin:4px 0; }
+  .tq .nexttag { display:inline-block; background:#2da44e; color:#fff; font-size:11px; font-weight:700; border-radius:8px; padding:0 6px; margin-right:6px; }
+  #plan { background:#f0fff4; border:1px solid #aceebb; border-radius:8px; padding:8px 10px; margin:6px 0 8px; font-size:13px; display:none; }
+  #plan b.big { font-size:16px; color:#1a7f37; }
+  #interview { margin:0 0 8px; font-size:12px; }
+  #interview .prog { font-weight:600; margin-bottom:4px; }
+  #interview ol { margin:0; padding-left:18px; color:var(--muted); } #interview li { margin:3px 0; }
+  #interview .up { color:#1a7f37; font-weight:600; } #interview .down { color:var(--fail); font-weight:600; }
   footer { position:fixed; bottom:0; left:0; right:0; padding:10px; text-align:center; background:#fff8c5; border-top:1px solid #d4a72c; font-weight:600; }
 </style>
 </head>
@@ -135,8 +144,10 @@ City: Boston, Massachusetts, USA.</textarea>
       </details>
     </section>
     <section class="card" id="topq">
-      <h3>Top questions</h3>
-      <div class="sub">After a run, the 5 questions that would resolve the most unknown criteria in still-possible trials appear here.</div>
+      <h3>Fewest questions to ask</h3>
+      <div class="sub">TrialSprint does not guess missing facts. After a run, the questions whose answers could unlock the most trials appear here, best first. Answer one at a time and watch the trials re-check.</div>
+      <div id="plan"></div>
+      <div id="interview"></div>
       <div id="tqlist"></div>
     </section>
   </div>
@@ -383,6 +394,51 @@ function setBusy(b) {
   document.querySelectorAll(".tq button").forEach(x => x.disabled = b);
 }
 
+// ---------------------------------------------------------------- interview
+// The plan: the fewest questions (up to 3) that could together unlock the most
+// closest matches, if the answers are favourable. The log: what each answer
+// actually changed, worked out from the trial tiers before and after.
+const interview = { log: [], startClosest: null };
+
+function renderPlan(d) {
+  const p = d.plan;
+  if (!p) { $("plan").style.display = "none"; return; }
+  $("plan").style.display = "block";
+  if (p.unlocks) {
+    const n = p.question_ids.length;
+    $("plan").innerHTML = `Answer <b class="big">${n} question${n === 1 ? "" : "s"}</b> → up to <b class="big">${p.unlocks} more</b> closest match${p.unlocks === 1 ? "" : "es"}`
+      + ` <span style="color:var(--muted)">(now ${p.closest_now}; best case, if the answers are favourable)</span>`;
+  } else {
+    $("plan").innerHTML = `No short set of answers would make another trial a closest match. These questions still decide the most trials.`;
+  }
+}
+
+function tierSnapshot() { return Object.fromEntries(trials.map(t => [t.nct_id, t.score?.tier])); }
+function countTier(snap, tier) { return Object.values(snap).filter(x => x === tier).length; }
+
+function logAnswer(question, answer, before, after) {
+  let down = 0, toClosest = 0;
+  for (const [id, b] of Object.entries(before)) {
+    const a = after[id];
+    if (a === b) continue;
+    if (a === "closest match") toClosest++;
+    if (a === "not eligible") down++;
+  }
+  const parts = [];
+  if (toClosest) parts.push(`<span class="up">+${toClosest} closest match${toClosest === 1 ? "" : "es"}</span>`);
+  if (down) parts.push(`<span class="down">${down} ruled out</span>`);
+  if (!parts.length) parts.push("no trial changed tier");
+  interview.log.push({ question, answer, effect: parts.join(", ") });
+  renderInterview(after);
+}
+
+function renderInterview(snap = tierSnapshot()) {
+  if (!interview.log.length) { $("interview").innerHTML = ""; return; }
+  const now = countTier(snap, "closest match"), n = interview.log.length;
+  $("interview").innerHTML = `<div class="prog">Interview: ${n} question${n === 1 ? "" : "s"} answered · closest matches ${interview.startClosest} → ${now} · ruled out so far: ${countTier(snap, "not eligible")}</div>`
+    + `<ol>${interview.log.map(l => `<li>${esc(l.question)} <i>“${esc(l.answer)}”</i> → ${l.effect}</li>`).join("")}</ol>`;
+}
+
 async function loadQuestions() {
   if (!runId) return;
   $("tqlist").innerHTML = '<div class="sub">Merging questions...</div>';
@@ -394,11 +450,13 @@ async function loadQuestions() {
       throw err;
     }
     const d = await r.json();
+    renderPlan(d);
     if (!d.questions.length) { $("tqlist").innerHTML = '<div class="sub">No open questions for still-possible trials.</div>'; return; }
-    $("tqlist").innerHTML = `<div class="sub">From ${d.unknowns_considered} unknown criteria.</div>` + d.questions.map(q => `
-      <div class="tq"><div><span class="count" title="criteria this would resolve">${q.count}</span><span class="txt">${esc(q.question)}</span></div>
-        <div class="meta">resolves ${q.count} criteria across ${q.trials} trial${q.trials === 1 ? "" : "s"}</div>
-        <form data-id="${esc(q.id)}"><input type="text" placeholder="Type the answer..." required><button>Apply</button></form></div>`).join("");
+    const nextId = d.questions[0].id;
+    $("tqlist").innerHTML = `<div class="sub">From ${d.unknowns_considered} unknown criteria, merged into questions. Best first.</div>` + d.questions.map(q => `
+      <div class="tq ${q.id === nextId ? "next" : ""}"><div>${q.id === nextId ? '<span class="nexttag">Ask next</span>' : ""}<span class="txt">${esc(q.question)}</span></div>
+        <div class="meta">${q.unlocks ? `<span class="unlock" title="${esc(q.unlock_trials.join(", "))}">could unlock ${q.unlocks} closest match${q.unlocks === 1 ? "" : "es"}</span> · ` : ""}decides ${q.count} criteri${q.count === 1 ? "on" : "a"} in ${q.trials} trial${q.trials === 1 ? "" : "s"}</div>
+        <form data-id="${esc(q.id)}" data-q="${esc(q.question)}"><input type="text" placeholder="Type the answer..." required><button>Apply</button></form></div>`).join("");
     document.querySelectorAll(".tq form").forEach(f => f.onsubmit = async e => {
       e.preventDefault();
       if (busy) return;
@@ -407,10 +465,14 @@ async function loadQuestions() {
         $("replaybanner").style.display = "block";
         $("replaybanner").innerHTML = 'Replay of a saved run <span class="sub">· this answer re-check is live and uses the model.</span>';
       }
+      const before = tierSnapshot(), ans = f.querySelector("input").value;
+      if (interview.startClosest === null) interview.startClosest = countTier(before, "closest match");
       setBusy(true);
-      try { await streamSSE("/answer", { run_id: runId, question_id: f.dataset.id, answer: f.querySelector("input").value }); }
-      catch (err) { showFetchError(err); }
+      let ok = true;
+      try { await streamSSE("/answer", { run_id: runId, question_id: f.dataset.id, answer: ans }); }
+      catch (err) { ok = false; showFetchError(err); }
       setBusy(false);
+      if (ok) logAnswer(f.dataset.q, ans, before, tierSnapshot());
       loadQuestions();
     });
   } catch (e) { $("tqlist").innerHTML = `<div class="sub">Could not load questions: ${esc(e.message)}</div>`; }
@@ -447,6 +509,7 @@ function resetView() {
   trials = []; order = []; selected = null; runId = null; prefilterMsg = ""; lastSaved = null; renderGrid();
   $("tierbar").style.display = "none";
   $("tqlist").innerHTML = "";
+  interview.log = []; interview.startClosest = null; $("interview").innerHTML = ""; $("plan").style.display = "none";
   $("detail").innerHTML = '<span style="color:var(--muted)">Click a trial to see every criterion.</span>';
   ["s-trials","s-total","s-crit","s-calls"].forEach(id => $(id).textContent = "0"); $("models").innerHTML = "";
   $("dlbox").style.display = "none";
