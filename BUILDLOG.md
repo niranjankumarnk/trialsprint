@@ -401,3 +401,20 @@ by CSS display; added [hidden] { display:none !important }); clicks and hover
 missed every tower because three caches an InstancedMesh bounding sphere once
 (radius -1 when first computed empty) - bounds are now reset after each draw;
 the busy state disabled the new view switch (scoped to the left column).
+
+## Accessibility pass and polish (2026-12-17)
+
+axe-core 4.10 (WCAG 2.1 A/AA + best practices) first found 42 contrast
+failures from four colour pairs (green text 3.1-3.3:1, red pills 4.41:1, grey
+hint 4.44:1), then, across the other states, heading levels skipping, an
+unreachable scrollable log, a low-contrast badge and a dialog role on <aside>.
+Fixed at the colour tokens (pass #15803d, fail #b91c1c, unknown #64748b, muted
+#5f6672), plus: drawer is a modal dialog with the page behind made inert;
+tabs/toggles/chips/tier cards expose aria-selected/aria-pressed; answer boxes
+labelled; h3 -> h2; logs focusable. Re-audit: 0 violations in all 8 states
+checked (empty grid/3D, grid + help, drawer, questions with conversation,
+agents, run-live, 3D with results).
+
+Also: estimated model cost shown under "Run live" ($0.43-0.60 per 50 trials,
+scaled to the trial count, from the recorded runs), a "How to read a result"
+panel, and an MIT LICENSE.
