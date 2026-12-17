@@ -57,6 +57,10 @@ flowchart LR
 | Consistency | Example 1 run 3 times: identical tier totals, 47/50 trials and 814/860 criteria unchanged |
 | Tests | 74 |
 
+For the submission: [video script](docs/video-script.md) ·
+[measure the time saved](docs/time-saved.md) · Nexus dashboard screenshots go in
+`docs/nexus-analytics.png` and `docs/nexus-savings.png`.
+
 ## Honest limits
 
 - **Invented data only.** Patients and the autopilot's charts are written for
