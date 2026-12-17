@@ -94,6 +94,30 @@ interview:
 - The interview log shows what each answer actually did ("+1 closest match",
   "2 ruled out") and the running total of closest matches.
 
+### Autopilot interview (agents)
+
+For the three example patients, **Run autopilot interview** lets a team of
+agents do a coordinator's follow-up work:
+
+| Agent | Job | Model? |
+| --- | --- | --- |
+| Questioner | picks the question that could unlock the most closest matches (`impact.py`) | no, rule-based |
+| Chart agent | answers it from the patient's fuller invented chart (`charts.py`), quoting the chart; a "no" only if the chart says so explicitly | yes |
+| Grounding check | the quote must appear in the chart word for word, or the answer is dropped as "not documented" | no, code |
+| Screener | re-checks only the criteria the answer touches | yes |
+
+It repeats until no question could unlock another closest match (or 6
+rounds), never asks a question the chart could not answer twice, and shows
+the conversation round by round. The screener never sees the chart, only the
+answers. On Example 1: 4 questions, closest matches 1 → 2, about $0.03.
+
+### Agent trace
+
+Every step of a run, answer or autopilot is streamed as an `agent` event and
+shown in the **Agent trace** panel: agent, model, seconds, cost and a note
+(the trial or question). Rule-based steps and cache hits are listed too.
+Per-agent totals sit at the top; the costs add up to the run's cost.
+
 ## Public demo mode
 
 Set `PUBLIC_DEMO=1` to run the app as a public demo (off by default):
@@ -203,6 +227,9 @@ curl -X POST localhost:8000/questions -H 'Content-Type: application/json' -d '{"
 # answer one; streams the re-checked criteria (SSE)
 curl -N -X POST localhost:8000/answer -H 'Content-Type: application/json' \
   -d '{"run_id": "...", "question_id": "...", "answer": "No other cancers."}'
+
+# autopilot interview for a run (SSE: interview, agent, criterion, trial_done, done)
+curl -N -X POST localhost:8000/autopilot -H 'Content-Type: application/json' -d '{"run_id": "RUN_ID", "max_rounds": 6}'
 
 # second-pass report for a run: how often it changed verdicts, models per pass
 curl 'localhost:8000/second-pass?run_id=...'

@@ -151,13 +151,14 @@ async def _ask(patient: str, criterion: dict, effort: str | None = None) -> dict
         f"CRITERION TYPE: {criterion['type']}\n"
         f"CRITERION: {criterion['text']}"
     )
-    data, model = await llm.chat_json(
-        [{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}],
-        # Reasoning tokens count toward max_tokens; 1500 cut off ~4% of replies.
-        max_tokens=8000 if effort else 4000,
-        reasoning_effort=effort,
-        timeout=150 if effort else None,
-    )
+    with llm.agent("second pass" if effort else "screener"):
+        data, model = await llm.chat_json(
+            [{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}],
+            # Reasoning tokens count toward max_tokens; 1500 cut off ~4% of replies.
+            max_tokens=8000 if effort else 4000,
+            reasoning_effort=effort,
+            timeout=150 if effort else None,
+        )
     r = _convert(criterion, data, model)
     r["via"] = "single"
     return r
@@ -257,14 +258,15 @@ async def _ask_batch(patient: str, crits: list[dict], effort: str | None = None)
     listing = "\n".join(f"{i}. [{c['type']}] {c['text']}" for i, c in enumerate(crits, 1))
     user = f"PATIENT SUMMARY:\n{patient}\n\nCRITERIA:\n{listing}"
     try:
-        data, model = await llm.chat_json(
-            [{"role": "system", "content": BATCH_SYSTEM}, {"role": "user", "content": user}],
-            # Reasoning counts toward the limit; 1000 + 450/criterion cut off ~6% of batches.
-            max_tokens=(16000 if effort else 3000 + 1000 * len(crits)),
-            reasoning_effort=effort,
-            timeout=180 if effort else 90,
-            attempts=1,  # a malformed batch goes to the single-call fallback instead
-        )
+        with llm.agent("second pass" if effort else "screener"):
+            data, model = await llm.chat_json(
+                [{"role": "system", "content": BATCH_SYSTEM}, {"role": "user", "content": user}],
+                # Reasoning counts toward the limit; 1000 + 450/criterion cut off ~6% of batches.
+                max_tokens=(16000 if effort else 3000 + 1000 * len(crits)),
+                reasoning_effort=effort,
+                timeout=180 if effort else 90,
+                attempts=1,  # a malformed batch goes to the single-call fallback instead
+            )
     except Exception as exc:  # noqa: BLE001
         log.warning("batch of %d failed (%s); falling back to single calls", len(crits), type(exc).__name__)
         return [None] * len(crits)

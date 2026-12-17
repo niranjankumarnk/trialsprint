@@ -28,6 +28,8 @@ import llm
 import matcher
 from criteria import split_criteria
 from matcher import chunks, match_batch, match_criterion, second_pass_report
+from autopilot import ask_chart
+from charts import chart_for
 from impact import plan, unlocks
 from questions import group_questions
 from scoring import rank, score_trial, tier_counts
@@ -58,6 +60,8 @@ class RunState:
     checked: int = 0
     groups: dict[str, dict] = field(default_factory=dict)
     batch_size: int = field(default_factory=lambda: matcher.BATCH_SIZE)  # 1 = single-call mode
+    example: int | None = None  # example patient number; the autopilot's chart agent needs it
+    undocumented: set = field(default_factory=set)  # (trial, criterion) the chart could not answer
 
     def score(self, ti: int) -> dict:
         rows = [{"criterion": c, **r} for c, r in zip(self.criteria[ti], self.results[ti]) if r]
@@ -141,6 +145,8 @@ async def stream(state: RunState, work, recorder: Recorder | None = None, on_fin
     run_start = started
     llm.fatal_error = None  # a fixed .env takes effect after a server restart; re-check each run
     token = llm.current_run_stats.set(state.stats)  # tasks created below inherit this
+    # Every model call made for this run is reported to the page as an "agent" event.
+    sink_token = llm.trace_sink.set(lambda rec: q.put_nowait(("agent", rec)))
 
     def payload() -> dict:
         d = state.stats.to_dict()
@@ -169,7 +175,8 @@ async def stream(state: RunState, work, recorder: Recorder | None = None, on_fin
             if demo.cap_reached():  # public demo: today's budget ran out mid-run
                 yield sse("error", {"code": "daily_cap", "message": "Today's budget for live runs is used up."})
                 return
-            data["stats"] = payload()
+            if event != "agent":  # agent records are many and small; stats ride on the others
+                data["stats"] = payload()
             if recorder:
                 recorder.add(event, data, time.perf_counter() - run_start)
             yield sse(event, data)
@@ -192,10 +199,11 @@ async def stream(state: RunState, work, recorder: Recorder | None = None, on_fin
         task.cancel()  # client disconnected: stop outstanding work
         if on_finish:
             on_finish()
-        try:
-            llm.current_run_stats.reset(token)
-        except ValueError:
-            pass
+        for var, tok in ((llm.current_run_stats, token), (llm.trace_sink, sink_token)):
+            try:
+                var.reset(tok)
+            except ValueError:
+                pass
 
 
 SKIPPED = {
@@ -228,10 +236,11 @@ async def check_items(state: RunState, ti: int, cis: list[int], q: asyncio.Queue
         for ci, r in zip(group, rs):
             await emit(ci, r)
 
-    if state.batch_size <= 1:
-        await asyncio.gather(*(one(ci) for ci in cis))
-    else:
-        await asyncio.gather(*(batch(g) for g in chunks(cis, state.batch_size)))
+    with llm.agent("screener", state.trials[ti]["nct_id"]):  # trace note: which trial
+        if state.batch_size <= 1:
+            await asyncio.gather(*(one(ci) for ci in cis))
+        else:
+            await asyncio.gather(*(batch(g) for g in chunks(cis, state.batch_size)))
 
 
 async def screen_trial(state: RunState, ti: int, q: asyncio.Queue) -> None:
@@ -276,7 +285,7 @@ async def run(req: RunRequest, request: Request):
     if demo.PUBLIC_DEMO:
         req.max_trials = min(req.max_trials, demo.DEMO_MAX_TRIALS)
         demo.take_run_slot()
-    state = RunState(id=uuid.uuid4().hex[:12], patient=req.patient, condition=req.condition,
+    state = RunState(id=uuid.uuid4().hex[:12], patient=req.patient, condition=req.condition, example=req.example,
                      batch_size=1 if req.mode == "single" else (matcher.BATCH_SIZE if matcher.BATCH_SIZE > 1 else 10))
     RUNS[state.id] = state
     while len(RUNS) > MAX_RUNS_KEPT:
@@ -314,18 +323,16 @@ class QuestionsRequest(BaseModel):
     run_id: str
 
 
-@app.post("/questions")
-async def top_questions(req: QuestionsRequest, request: Request):
-    demo.require_live(request)
-    """Merge the unknowns' questions across still-possible trials; return the top 5."""
-    state = get_run(req.run_id)
+async def rank_questions(state: RunState) -> dict:
+    """Merge the unknowns' questions across still-possible trials and rank them by
+    the closest matches they could unlock; keeps the top ones in state.groups."""
     items: list[tuple[int, int]] = []
     texts: list[str] = []
     for ti in range(len(state.trials)):
         if state.score(ti)["fail"]:
             continue  # answering cannot help a trial that already failed
         for ci, r in enumerate(state.results[ti]):
-            if r and r["verdict"] == "unknown" and r["question"]:
+            if r and r["verdict"] == "unknown" and r["question"] and (ti, ci) not in state.undocumented:
                 items.append((ti, ci))
                 texts.append(r["question"])
 
@@ -360,19 +367,41 @@ async def top_questions(req: QuestionsRequest, request: Request):
         })
     best = plan(state.trials, state.criteria, state.results,
                 [{"id": gid, "members": grp["members"]} for gid, grp in state.groups.items()])
-    ranking = state.ranking()
     return {
         "questions": out,
         "unknowns_considered": len(texts),
         "plan": {**best, "trials": [state.trials[ti]["nct_id"] for ti in best["trials"]],
-                 "closest_now": tier_counts(ranking)["closest match"]},
+                 "closest_now": tier_counts(state.ranking())["closest match"]},
+        "autopilot": chart_for(state.example) is not None,
     }
+
+
+@app.post("/questions")
+async def top_questions(req: QuestionsRequest, request: Request):
+    """Merge the unknowns' questions across still-possible trials; return the top 5."""
+    demo.require_live(request)
+    return await rank_questions(get_run(req.run_id))
 
 
 class AnswerRequest(BaseModel):
     run_id: str
     question_id: str
     answer: str = Field(..., min_length=1)
+
+
+async def apply_answer(state: RunState, group: dict, answer: str, q: asyncio.Queue) -> None:
+    """Add an answer to the patient summary and re-check only the criteria it touches."""
+    state.patient += f"\nAdditional information - {group['question']} Answer: {answer.strip()}"
+    await q.put(("patient", {"patient": state.patient}))
+    members = group["members"]
+    await q.put(("recheck", {"items": members,
+                             "message": f"Re-checking {len(members)} criteria with the new answer..."}))
+    by_trial: dict[int, list[int]] = {}
+    for ti, ci in members:
+        by_trial.setdefault(ti, []).append(ci)
+    await asyncio.gather(*(check_items(state, ti, cis, q) for ti, cis in by_trial.items()))
+    for ti in sorted(by_trial):
+        await q.put(("trial_done", {"trial": ti, "score": state.score(ti)}))
 
 
 @app.post("/answer")
@@ -384,20 +413,85 @@ async def answer(req: AnswerRequest, request: Request):
         raise HTTPException(404, "Unknown question_id; refresh the top questions.")
 
     async def work(q: asyncio.Queue):
-        state.patient += f"\nAdditional information - {group['question']} Answer: {req.answer.strip()}"
-        await q.put(("patient", {"patient": state.patient}))
-        members = group["members"]
-        await q.put(("recheck", {"items": members,
-                                 "message": f"Re-checking {len(members)} criteria with the new answer..."}))
-        by_trial: dict[int, list[int]] = {}
-        for ti, ci in members:
-            by_trial.setdefault(ti, []).append(ci)
-        await asyncio.gather(*(check_items(state, ti, cis, q) for ti, cis in by_trial.items()))
-        for ti in sorted({ti for ti, _ in members}):
-            await q.put(("trial_done", {"trial": ti, "score": state.score(ti)}))
+        await apply_answer(state, group, req.answer, q)
         state.groups.pop(req.question_id, None)
 
     return StreamingResponse(stream(state, work), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+class AutopilotRequest(BaseModel):
+    run_id: str
+    max_rounds: int = Field(6, ge=1, le=10)
+
+
+@app.post("/autopilot")
+async def autopilot(req: AutopilotRequest, request: Request):
+    """Agents run the follow-up interview: the questioner picks the question that could
+    unlock the most closest matches, the chart agent answers it from the hidden chart
+    (grounded by a quote), and the screener re-checks only what the answer touches.
+    Streams 'interview' events alongside the usual criterion/trial events."""
+    demo.require_live(request, needs_run_slot=True)
+    state = get_run(req.run_id)
+    chart = chart_for(state.example)
+    if chart is None:
+        raise HTTPException(400, {"code": "no_chart",
+                                  "message": "Autopilot needs one of the three example patients (they have a chart)."})
+    if demo.PUBLIC_DEMO:
+        demo.take_run_slot()
+
+    def closest() -> int:
+        return tier_counts(state.ranking())["closest match"]
+
+    async def work(q: asyncio.Queue):
+        start_closest = closest()
+        await q.put(("interview", {"role": "start", "closest": start_closest, "max_rounds": req.max_rounds}))
+        reason = f"Stopped after {req.max_rounds} rounds."
+        asked = 0
+        for rnd in range(1, req.max_rounds + 1):
+            ranked = await rank_questions(state)
+            qs = {x["id"]: x for x in ranked["questions"]}
+            p = ranked["plan"]
+            if not qs:
+                reason = "No open questions left."
+                break
+            if not p["unlocks"]:
+                reason = "No remaining question could unlock another closest match."
+                break
+            pick = qs[p["question_ids"][0]]
+            group = state.groups[pick["id"]]
+            llm.trace({"agent": "questioner", "note": f"round {rnd}", "model": "rule (no model)", "s": 0, "cost": 0,
+                       "tokens": 0, "effort": "",
+                       "result": f"picked the question that could unlock {pick['unlocks']} closest match(es)"})
+            await q.put(("interview", {"role": "questioner", "round": rnd, "question": pick["question"],
+                                       "unlocks": pick["unlocks"], "criteria": pick["count"], "trials": pick["trials"],
+                                       "plan_unlocks": p["unlocks"]}))
+            try:
+                a = await ask_chart(chart, pick["question"])
+            except Exception as exc:  # noqa: BLE001
+                a = {"documented": False, "answer": f"Chart agent failed ({type(exc).__name__}).", "quote": "",
+                     "rejected": False, "model": "error"}
+            await q.put(("interview", {"role": "chart", "round": rnd, **a}))
+            asked += 1
+            if not a["documented"]:
+                state.undocumented.update(group["members"])  # don't ask it again
+                await q.put(("interview", {"role": "result", "round": rnd, "rechecked": 0,
+                                           "closest_before": closest(), "closest_after": closest(), "ruled_out": 0}))
+                continue
+            before = {s["nct_id"]: s["tier"] for s in state.ranking()}
+            await apply_answer(state, group, a["answer"], q)
+            after = {s["nct_id"]: s["tier"] for s in state.ranking()}
+            await q.put(("interview", {
+                "role": "result", "round": rnd, "rechecked": len(group["members"]),
+                "closest_before": sum(t == "closest match" for t in before.values()),
+                "closest_after": sum(t == "closest match" for t in after.values()),
+                "ruled_out": sum(after[k] == "not eligible" and before[k] != "not eligible" for k in after),
+            }))
+        await q.put(("interview", {"role": "end", "reason": reason, "asked": asked,
+                                   "closest_start": start_closest, "closest_end": closest()}))
+
+    on_finish = demo.release_run_slot if demo.PUBLIC_DEMO else None
+    return StreamingResponse(stream(state, work, on_finish=on_finish), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
@@ -498,7 +592,8 @@ async def replay(req: ReplayRequest):
         raise HTTPException(404, f"No saved run named {req.name!r}")
     saved = load_saved(path)
     meta = saved["meta"]
-    state = RunState(id=uuid.uuid4().hex[:12], patient=meta["patient"], condition=meta["condition"])
+    state = RunState(id=uuid.uuid4().hex[:12], patient=meta["patient"], condition=meta["condition"],
+                     example=meta.get("example"))
     RUNS[state.id] = state
     while len(RUNS) > MAX_RUNS_KEPT:
         RUNS.popitem(last=False)

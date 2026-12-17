@@ -241,3 +241,36 @@ Recorded through `POST /run`, batched, 50 trials each, $1.47 in total:
 The 294-trial run (11 / 100 / 183) is included too. All four are gzipped in
 `demo_runs/` (1.4 MB) and committed. Not deployed yet: the Render service is
 to be created by the owner.
+
+## Fewest questions to ask, autopilot interview and agent trace (2026-12-16)
+
+**Fewest questions to ask** (`6ad79f1`). Merged questions are ranked by how
+many trials they could turn into closest matches if answered favourably
+(`impact.py`, no model calls), with a greedy plan of up to 3 questions shown
+as a headline, "Ask next" on the best one, and a log of what each answer
+actually changed.
+
+**Autopilot interview.** Questioner (rule-based) → chart agent (model, answers
+only from an invented fuller chart for each example patient and must quote
+it) → grounding check (code: quote must be in the chart) → screener re-checks
+only the touched criteria. Stops when nothing more can be unlocked.
+
+First live test on Example 1 (replay + live autopilot) found the chart agent
+too loose: it answered "no condition documented" by absence, which is
+inference. Prompt tightened: a "no" only when the chart says so explicitly;
+partial answers allowed and labelled. Second test: 4 questions, closest
+matches 1 → 2, $0.03; consent stayed unknown because the chart says she is
+*willing* to consent, not that she has consented.
+
+Seen during testing, not changed: NCT07619339 lists "Not Pregnant and Not
+Nursing" under exclusions. The screener says "met", which maps to fail for
+an exclusion, so the trial is ruled out after the breastfeeding answer. The
+registry text files a requirement as an exclusion; the matcher follows the
+section it is in.
+
+**Agent trace.** Every model call carries an agent label (contextvar in
+`llm.py`); each run streams one `agent` event per step, saved with the run.
+Checked: trace costs sum exactly to the run cost (3-trial run, $0.0177).
+
+Tests: 64 (impact, plan, grounding, chart agent, full autopilot loop with fake
+models, labels).
