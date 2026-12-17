@@ -28,6 +28,7 @@ import llm
 import matcher
 from criteria import split_criteria
 from matcher import chunks, match_batch, match_criterion, second_pass_report
+from impact import plan, unlocks
 from questions import group_questions
 from scoring import rank, score_trial, tier_counts
 from trials import fetch_trials, prefilter
@@ -334,21 +335,38 @@ async def top_questions(req: QuestionsRequest, request: Request):
     finally:
         llm.current_run_stats.reset(token)
 
-    groups.sort(key=lambda g: (-len(g["ids"]), g["question"]))
+    # Rank by what an answer could change: first how many trials it could turn into
+    # closest matches (best case), then how many trials and criteria it decides.
+    scored = []
+    for g in groups:
+        members = [items[i] for i in g["ids"]]
+        could = unlocks(state.trials, state.criteria, state.results, members)
+        scored.append((g, members, could))
+    scored.sort(key=lambda x: (-len(x[2]), -len({ti for ti, _ in x[1]}), -len(x[1]), x[0]["question"]))
+
     state.groups = {}
     out = []
-    for g in groups[:TOP_QUESTIONS]:
+    for g, members, could in scored[:TOP_QUESTIONS]:
         gid = uuid.uuid4().hex[:8]
-        members = [items[i] for i in g["ids"]]
         state.groups[gid] = {"question": g["question"], "members": members}
         out.append({
             "id": gid,
             "question": g["question"],
             "count": len(members),
             "trials": len({ti for ti, _ in members}),
+            "unlocks": len(could),
+            "unlock_trials": [state.trials[ti]["nct_id"] for ti in could],
             "examples": [texts[i] for i in g["ids"][:3]],
         })
-    return {"questions": out, "unknowns_considered": len(texts)}
+    best = plan(state.trials, state.criteria, state.results,
+                [{"id": gid, "members": grp["members"]} for gid, grp in state.groups.items()])
+    ranking = state.ranking()
+    return {
+        "questions": out,
+        "unknowns_considered": len(texts),
+        "plan": {**best, "trials": [state.trials[ti]["nct_id"] for ti in best["trials"]],
+                 "closest_now": tier_counts(ranking)["closest match"]},
+    }
 
 
 class AnswerRequest(BaseModel):
