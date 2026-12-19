@@ -80,7 +80,7 @@
   .row { display:flex; gap:8px; } .row > * { flex:1; }
   .bigbtn { width:100%; padding:12px; font-size:15px; margin-top:10px; border-radius:10px; }
   #replay.bigbtn { background:var(--agent); border-color:var(--agent); }
-  #settings { margin-top:16px; border-top:1px solid var(--line); padding-top:10px; }
+  #settings { margin:12px 0 4px; border-top:1px solid var(--line); padding-top:10px; }
   #settings summary { cursor:pointer; color:var(--muted); font-size:13px; font-weight:600; }
   .row2 { display:grid; grid-template-columns:1fr 84px; gap:8px; }
 
@@ -551,30 +551,31 @@ City: Boston, Massachusetts, USA.</textarea>
           <option value="50">50x</option><option value="0">instant</option>
         </select>
         <button id="replay" class="bigbtn">Watch saved run</button>
-        <p class="modehint">Free: replays a recorded run with its original timing and figures. No model calls.</p>
+        <p class="modehint">Free: replays a recorded run with its original timing and figures. No model calls. The recordings are lung cancer; to screen another condition, use Try it live.</p>
       </div>
       <div id="livebox">
         <div id="passbox" style="display:none">
           <label for="passcode" id="passlabel">Passcode</label>
           <input type="password" id="passcode" autocomplete="off" placeholder="Needed for live runs only">
         </div>
+      <details id="settings" open>
+          <summary>Settings for live runs</summary>
+          <label for="condition">Condition to search</label>
+          <div class="row2">
+            <input type="text" id="condition" value="non-small cell lung cancer" aria-describedby="condhint">
+            <input type="number" id="ntrials" value="50" min="1" max="500" title="Number of trials to fetch" aria-label="Number of trials">
+          </div>
+          <p class="modehint" id="condhint">Any condition works, for example breast cancer or type 2 diabetes. Edit the patient above to match it; a lung-cancer patient checked against breast-cancer trials is ruled out by most rules.</p>
+          <label for="mode">Model calls</label>
+          <select id="mode">
+            <option value="batch" selected>Batched: up to 10 criteria per call (default)</option>
+            <option value="single">Single call per criterion</option>
+          </select>
+        </details>
         <button id="run" class="bigbtn" aria-describedby="costnote">Run screening</button>
         <p class="modehint" id="costnote"></p>
         <p class="modehint" id="livenote">Fetches recruiting trials from ClinicalTrials.gov and checks every criterion with Fireworks models.</p>
       </div>
-      <details id="settings">
-        <summary>Settings</summary>
-        <label for="condition">Condition</label>
-        <div class="row2">
-          <input type="text" id="condition" value="non-small cell lung cancer">
-          <input type="number" id="ntrials" value="50" min="1" max="500" title="Number of trials to fetch" aria-label="Number of trials">
-        </div>
-        <label for="mode">Model calls</label>
-        <select id="mode">
-          <option value="batch" selected>Batched: up to 10 criteria per call (default)</option>
-          <option value="single">Single call per criterion</option>
-        </select>
-      </details>
     </section>
   </aside>
 
