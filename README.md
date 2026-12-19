@@ -1,16 +1,19 @@
 # TrialSprint
 
-**Screens an invented patient against recruiting clinical trials, rule by rule,
-and never guesses.** Every eligibility criterion is marked *meets*, *rules out*
-or *missing information*; missing facts become the fewest questions worth
-asking, and a team of agents can follow them up against the patient's chart.
+**Screens a patient against every recruiting clinical trial, rule by rule, in
+seconds, and never guesses.** Every eligibility criterion is marked *meets*,
+*rules out* or *missing information*; when two checks disagree, the rule is
+marked missing instead of guessed, and missing facts become the fewest
+questions worth asking.
 
-**Live demo:** https://trialsprint.onrender.com (watch saved runs for free;
-live runs need the owner's passcode)
+**50 trials · 829 rules · 32 s · $0.45 per patient · ~12× cheaper than Claude Opus (estimate)**
 
-> **Screening aid only. Not medical advice.** Demo uses invented patient data.
+**Try it:** https://trialsprint.onrender.com: a recorded run plays on its own;
+*Try it live (free)* screens your own invented patient against 10 trials.
 
-![Results for example patient 1: tier cards, progress, trial grid](docs/screenshot-results.jpg)
+> **Screening aid only. Not medical advice.** Use invented patient data only.
+
+![TrialSprint playing a recorded run: headline numbers, tiers, the live verdict feed, then the rules it refused to guess](docs/demo.gif)
 
 ![3D constellation: one tower per trial, rings by tier](docs/screenshot-3d.jpg)
 
@@ -20,7 +23,7 @@ live runs need the owner's passcode)
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 cp .env.example .env                       # add FIREWORKS_API_KEY=...
 .venv/bin/uvicorn main:app --port 8000     # open http://localhost:8000
-.venv/bin/python -m pytest -q tests        # 74 tests (offline, plus a few live calls)
+.venv/bin/python -m pytest -q tests        # 78 tests (offline, plus a few live calls)
 ```
 
 ## How it works
@@ -57,7 +60,7 @@ flowchart LR
 | Cost | $0.43-0.60 per 50-trial run; 12-15x below the same tokens on Claude Opus 5.5 (estimate, prices from the Fireworks Usage Savings API) |
 | Accuracy | 49/50 on a hand-labelled set of 50 criteria (see Evaluation) |
 | Consistency | Example 1 run 3 times: identical tier totals, 47/50 trials and 814/860 criteria unchanged |
-| Tests | 74 |
+| Tests | 78 |
 | Accessibility | axe-core: 0 WCAG 2.1 AA violations across all page states |
 
 For the submission: [video script](docs/video-script.md) ·
@@ -257,13 +260,15 @@ Set `PUBLIC_DEMO=1` to run the app as a public demo (off by default):
 | Setting | Default | Effect |
 |---|---|---|
 | `PUBLIC_DEMO` | off | Demo mode on |
-| `DEMO_PASSCODE` | none | Passcode for live runs; if unset, live runs are off |
+| `DEMO_PASSCODE` | none | Passcode for full-size live runs |
+| `DEMO_OPEN_TRIALS` | 10 | Visitors without the passcode may run live on up to this many trials, 4 runs an hour per address (0 = passcode only) |
 | `DEMO_MAX_TRIALS` | 50 | Trials per live run |
 | `DEMO_DAILY_CAP_USD` | 5 | Stop live model use once today's (UTC) spend reaches this |
 
 Visitors can watch the committed example runs in `demo_runs/` without a
-passcode. Running live, finding top questions and applying answers all call
-the model, so they need the passcode. Only one live run can stream at a
+passcode, and run small live screenings (10 trials) for free. The passcode
+unlocks full-size runs and downloads. Every live call counts toward the daily
+spend cap, and wrong passcodes are rate-limited. Only one live run can stream at a
 time, and runs recorded on the server are not listed publicly. After a live
 run the page offers "Download this run (JSON)"
 (`GET /runs/download?name=...`, passcode-protected in demo mode): put the
@@ -336,7 +341,7 @@ on the Fireworks account. To re-record the example runs (about $1.50):
 | `questions.py` | Merges unknown questions that ask for the same fact. |
 | `scoring.py` | Trial status, tiers and ranking. |
 | `main.py` | API (below); keeps the last 5 runs in memory for questions/answers. |
-| `demo.py` | Public demo mode: passcode, one live run at a time, trial cap, daily spend cap. |
+| `demo.py` | Public demo mode: free small runs, passcode for full runs, one live run at a time, trial cap, daily spend cap. |
 | `demo_runs/` | Committed example runs that the public demo replays. |
 | `static/index.html` | Single page, no build step. |
 | `scripts/bench.py` | Concurrency benchmark; results in `bench/results.json`. |
