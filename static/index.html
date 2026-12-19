@@ -37,7 +37,7 @@
   .brand { display:flex; align-items:center; gap:12px; }
   .logo { flex-shrink:0; width:38px; height:38px; border-radius:10px; background:linear-gradient(135deg,#2563eb,#6d28d9); color:#fff; font-weight:800; display:grid; place-items:center; letter-spacing:-.5px; }
   header h1 { margin:0; font-size:19px; letter-spacing:-.2px; }
-  header .lead { margin:1px 0 0; color:var(--muted); font-size:13px; max-width:760px; }
+  header .lead { margin:1px 0 0; color:var(--muted); font-size:13.5px; max-width:900px; }
   .pill { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; font-size:12px; font-weight:600; background:var(--unk-soft); color:#334155; white-space:nowrap; }
   .pill.replay { background:var(--agent-soft); color:var(--agent); } .pill.live { background:var(--pass-soft); color:var(--pass); }
   .pill .dot { width:7px; height:7px; border-radius:50%; background:currentColor; }
@@ -96,6 +96,51 @@
   #progbar { height:100%; width:0; background:linear-gradient(90deg,#2563eb,#6d28d9); transition:width .25s; }
   #howto { margin:0 0 8px; font-size:13px; } #howto summary { cursor:pointer; color:var(--accent); font-weight:600; font-size:12.5px; }
   #howto ul { margin:6px 0 4px; padding-left:18px; color:#374151; } #howto li { margin:3px 0; }
+  /* hero strip: the run's headline numbers, big, at the top of the results */
+  #hero { display:grid; grid-template-columns:1fr 1fr 1fr 2.1fr; background:linear-gradient(115deg,#0f172a 0%,#1e1b4b 55%,#312e81 100%); color:#fff; }
+  #hero .ht { padding:14px 18px; display:flex; flex-direction:column; justify-content:center; min-width:0; }
+  #hero .ht + .ht { border-left:1px solid rgba(255,255,255,.09); }
+  #hero .hn { font-size:30px; font-weight:800; line-height:1.05; font-variant-numeric:tabular-nums; letter-spacing:-.6px; white-space:nowrap; }
+  #hero .hn small { font-size:15px; font-weight:600; color:#a5b4fc; letter-spacing:0; }
+  #hero .hlb { font-size:12px; color:#c7d2fe; font-weight:600; margin-top:4px; }
+  #hero .hsave { flex-direction:row; align-items:center; gap:14px; }
+  #hero .hsave > div:first-child { flex-shrink:0; }
+  #hero .sparkbox { flex:1; min-width:110px; }
+  #h-spark { display:block; width:100%; height:52px; overflow:visible; }
+  #hero .key { font-size:11px; color:#c7d2fe; margin-top:4px; display:flex; flex-wrap:wrap; align-items:center; gap:2px 0; }
+  #hero .key i { display:inline-block; width:12px; height:2px; vertical-align:middle; margin:0 4px 0 0; border-radius:2px; }
+  #hero .key i + span + i { margin-left:10px; }
+  /* "Watch it think": live verdict feed, then a carousel of the rules it refused to guess */
+  #feed { border:1px solid var(--line); border-radius:10px; background:#fbfcfe; margin:0 0 10px; overflow:hidden; }
+  #feed .fhead { display:flex; align-items:center; gap:8px; padding:8px 12px; border-bottom:1px solid var(--line); background:#fff; }
+  #feed h2 { margin:0; font-size:13px; letter-spacing:.2px; }
+  #feed .fsub { font-size:12px; color:var(--muted); flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #feed .fdot { width:8px; height:8px; border-radius:50%; background:var(--pass); flex-shrink:0; }
+  #feed.done .fdot { background:var(--agent); }
+  #feed .fnav { display:flex; align-items:center; gap:6px; font-size:12px; color:var(--muted); font-variant-numeric:tabular-nums; }
+  #feed .fnav button { all:unset; cursor:pointer; width:24px; height:24px; display:grid; place-items:center; border-radius:6px; border:1px solid var(--line); background:#fff; color:var(--ink); font-size:15px; }
+  #feed .fnav button:hover { border-color:var(--accent); color:var(--accent); }
+  #feed .fnav button:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+  #feed-list { min-height:132px; }
+  .frow { all:unset; box-sizing:border-box; display:grid; grid-template-columns:96px minmax(0,1fr); gap:10px; width:100%; padding:7px 12px; cursor:pointer; border-bottom:1px solid #eef1f5; }
+  .frow:last-child { border-bottom:0; }
+  .frow:hover { background:#f3f6fb; } .frow:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+  .vchip { align-self:start; font-size:11.5px; font-weight:700; padding:2px 7px; border-radius:99px; text-align:center; white-space:nowrap; }
+  .vchip.pass { background:var(--pass-soft); color:var(--pass); } .vchip.fail { background:var(--fail-soft); color:var(--fail); }
+  .vchip.unknown { background:var(--unk-soft); color:#334155; }
+  .ftxt { min-width:0; font-size:12.5px; line-height:1.4; }
+  .ftxt .rule { display:block; color:var(--ink); font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ftxt .rule .id { color:var(--muted); font-weight:600; font-variant-numeric:tabular-nums; margin-right:6px; }
+  .ftxt .why { display:block; color:#475569; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .ftxt .ask { display:block; color:var(--need); font-weight:600; margin-top:2px; }
+  .frow.big { grid-template-columns:1fr; padding:10px 14px; }
+  .frow.big .why { -webkit-line-clamp:3; }
+  .frow.big .checks { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:6px; }
+  .frow.big .chk { background:#fff; border:1px solid var(--line); border-radius:8px; padding:6px 8px; font-size:12px; color:#475569; }
+  .frow.big .chk b { display:block; color:var(--ink); font-size:11.5px; margin-bottom:2px; }
+  .frow.big .verdictline { font-size:12.5px; margin-top:6px; color:var(--agent); font-weight:700; }
+  #wi-svg .hintring { fill:none; stroke:var(--accent); stroke-width:2; pointer-events:none; opacity:0; }
+  #wi-svg .hinttxt { font-size:11px; font-weight:700; fill:var(--accent); pointer-events:none; }
   #hl { font-size:13px; color:#374151; display:flex; flex-wrap:wrap; gap:6px 14px; }
   #hl b { font-variant-numeric:tabular-nums; } #hl .save { color:var(--pass); font-weight:700; }
   #status { color:var(--muted); font-size:13px; margin-top:8px; min-height:20px; }
@@ -230,7 +275,8 @@
   footer { position:fixed; bottom:0; left:0; right:0; padding:9px; text-align:center; background:#fffbeb; border-top:1px solid #f59e0b; font-weight:600; font-size:13px; z-index:40; }
 
   /* ---- dashboard tab ---- */
-  #dash { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:14px; }
+  #dash, #techdash { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:14px; }
+  #techdash { margin:0 0 16px; }
   .dcard { border:1px solid var(--line); border-radius:12px; padding:14px 16px; background:#fff; min-width:0; }
   .dcard.wide { grid-column:1 / -1; }
   .dcard h2 { margin:0; font-size:15px; } .dcard .sub { color:var(--muted); font-size:12.5px; margin:2px 0 10px; }
@@ -273,7 +319,7 @@
   #dtip { position:fixed; z-index:60; pointer-events:none; max-width:320px; background:rgba(17,24,39,.95); color:#fff; font-size:12px; line-height:1.45; padding:8px 10px; border-radius:8px; box-shadow:var(--shadow); }
   #dtip .tt { color:#cbd5e1; display:block; }
   #dash-empty { padding:36px 12px; text-align:center; color:var(--muted); }
-  @media (max-width: 980px) { #dash { grid-template-columns:minmax(0,1fr); } .wiflex { grid-template-columns:1fr; } .hbar { grid-template-columns:110px minmax(0,1fr) 36px; } }
+  @media (max-width: 980px) { #dash, #techdash { grid-template-columns:minmax(0,1fr); } .wiflex { grid-template-columns:1fr; } .hbar { grid-template-columns:110px minmax(0,1fr) 36px; } }
 
   /* ---- motion & feel: every animation is gated on prefers-reduced-motion ---- */
   .progress { position:relative; }
@@ -300,6 +346,12 @@
     .tiercard.pop .n { animation:numpop .38s cubic-bezier(.2,.7,.3,1); }
     .dcard { animation:rise .45s cubic-bezier(.2,.7,.3,1) backwards; }
     .dcard:nth-child(2) { animation-delay:.06s; } .dcard:nth-child(3) { animation-delay:.12s; } .dcard:nth-child(4) { animation-delay:.18s; } .dcard:nth-child(5) { animation-delay:.24s; }
+    #hero .hn { animation:fadein .4s ease backwards; }
+    @keyframes slidein { from { opacity:0; transform:translateY(-10px); } }
+    @keyframes ring { 0% { opacity:.7; transform:scale(1); } 100% { opacity:0; transform:scale(2.6); } }
+    .frow.in { animation:slidein .28s cubic-bezier(.2,.7,.3,1); }
+    #feed:not(.done) .fdot { animation:pulse 1.2s infinite; }
+    #wi-svg .hintring { transform-box:fill-box; transform-origin:center; animation:ring 1.6s ease-out infinite; }
     .progress.busy #progbar { background:linear-gradient(90deg,#2563eb,#6d28d9,#2563eb); background-size:200% 100%; animation:slideg 1.3s linear infinite; }
     .progress.busy::after { content:""; position:absolute; inset:0; border-radius:99px;
       background:linear-gradient(90deg,transparent,rgba(37,99,235,.3),transparent); background-size:45% 100%; background-repeat:no-repeat; animation:sweep 1.1s linear infinite; }
@@ -312,6 +364,8 @@
     main.layout { grid-template-columns:minmax(0,1fr); padding:12px; gap:14px; }
     header.top { padding:12px 14px; }
     .tiers { gap:6px; } .tiercard { padding:8px; } .tiercard .n { font-size:22px; } .tiercard .l { font-size:11px; }
+    #hero { grid-template-columns:1fr 1fr; } #hero .hsave { grid-column:1 / -1; border-left:0 !important; border-top:1px solid rgba(255,255,255,.09); }
+    #hero .ht:nth-child(3) { border-left:0; border-top:1px solid rgba(255,255,255,.09); } #hero .hn { font-size:24px; }
     .results > .pad, .tabpane { padding-left:12px; padding-right:12px; }
     footer { font-size:11.5px; padding:7px; }
     .left { position:static; max-height:none; }
@@ -338,7 +392,7 @@
     <div class="logo" aria-hidden="true">TS</div>
     <div>
       <h1>TrialSprint</h1>
-      <p class="lead">Checks an invented patient against recruiting clinical trials, rule by rule: <b style="color:var(--pass)">meets it</b>, <b style="color:var(--fail)">rules them out</b> or <b style="color:#475569">information missing</b>. It never guesses: missing facts become questions, and agents can follow them up.</p>
+      <p class="lead">Screens a patient against every recruiting clinical trial, rule by rule, in seconds. <b style="color:var(--ink)">It never guesses:</b> missing facts become questions.</p>
     </div>
   </div>
   <span id="modepill" class="pill" role="status"><span class="dot"></span><span id="modetext">Ready</span></span>
@@ -375,7 +429,7 @@ City: Boston, Massachusetts, USA.</textarea>
       </div>
       <div id="replaybox">
         <label for="saved">Saved run</label>
-        <select id="saved"><option value="">No saved runs yet</option></select>
+        <select id="saved"><option value="">Loading saved runs…</option></select>
         <label for="speed">Playback speed</label>
         <select id="speed">
           <option value="1">1x (original timing)</option><option value="10" selected>10x</option>
@@ -412,6 +466,16 @@ City: Boston, Massachusetts, USA.</textarea>
   <section class="right">
     <div class="card results">
       <div id="replaybanner" style="display:none"></div>
+      <div id="hero" role="group" aria-label="Run at a glance">
+        <div class="ht"><span class="hn" id="h-trials">–</span><span class="hlb" id="h-trials-l">trials screened</span></div>
+        <div class="ht"><span class="hn" id="h-secs">–</span><span class="hlb" id="h-secs-l">seconds</span></div>
+        <div class="ht"><span class="hn" id="h-cost">–</span><span class="hlb" id="h-cost-l">per patient</span></div>
+        <div class="ht hsave">
+          <div><span class="hn" id="h-x">–</span><span class="hlb" id="h-x-l" style="display:block">cheaper than Claude Opus<br>(estimate)</span></div>
+          <div class="sparkbox" style="visibility:hidden"><svg id="h-spark" viewBox="0 0 200 52" preserveAspectRatio="none" aria-hidden="true"></svg>
+            <div class="key"><i style="background:#f47230"></i><span>Opus cost</span><i style="background:#93c5fd"></i><span>this run</span></div></div>
+        </div>
+      </div>
       <div class="pad">
         <div id="tierbar" class="tiers">
           <button type="button" class="tiercard closest" data-f="closest match" aria-pressed="false"><span class="n" id="t-closest">–</span><span class="l">Closest matches</span></button>
@@ -419,6 +483,16 @@ City: Boston, Massachusetts, USA.</textarea>
           <button type="button" class="tiercard ne" data-f="not eligible" aria-pressed="false"><span class="n" id="t-ne">–</span><span class="l">Not eligible</span></button>
         </div>
         <div class="progress" aria-hidden="true"><div id="progbar"></div></div>
+        <section id="feed" hidden aria-labelledby="feed-h">
+          <div class="fhead">
+            <span class="fdot" aria-hidden="true"></span><h2 id="feed-h">Watch it think</h2>
+            <span class="fsub" id="feed-sub">each rule, the verdict and the model's reason, as they stream in</span>
+            <span class="fnav" id="feed-nav" hidden>
+              <button type="button" id="feed-prev" aria-label="Previous example">‹</button><span id="feed-pos"></span><button type="button" id="feed-next" aria-label="Next example">›</button>
+            </span>
+          </div>
+          <div id="feed-list"></div>
+        </section>
         <details id="howto">
           <summary>How to read a result</summary>
           <ul>
@@ -463,7 +537,7 @@ City: Boston, Massachusetts, USA.</textarea>
         <div id="dash" hidden>
           <section class="dcard wide" aria-labelledby="wi-h">
             <div class="dtop"><div><h2 id="wi-h">What if the tier rule were different?</h2>
-              <div class="sub">Each dot is a trial that nothing rules out. Drag the green box (or its corner handle), or use the sliders: trials inside the box are closest matches. Click a dot for its rules.</div></div></div>
+              <div class="sub">Each dot is a trial nothing rules out. Drag the green box or use the sliders; click a dot for its rules.</div></div></div>
             <div class="wiflex">
               <div class="wictl">
                 <label for="wi-u">Missing rules allowed: at most <b id="wi-uv">4</b></label>
@@ -477,7 +551,7 @@ City: Boston, Massachusetts, USA.</textarea>
                 </div>
                 <div id="wi-delta"></div>
                 <button type="button" class="secondary" id="wi-reset">Back to the official rule (4 · 40%)</button>
-                <p class="small muted">A what-if view only. The official tiers above always use the fixed rule (at most 4 missing, at least 40% met), and no trial is re-checked. Not eligible never changes: a rule already rules those trials out.</p>
+                <p class="small muted">What-if only: the official tiers above keep the fixed rule and nothing is re-checked.</p>
               </div>
               <div><svg id="wi-svg" role="img" aria-label="What-if chart"></svg></div>
             </div>
@@ -496,16 +570,6 @@ City: Boston, Massachusetts, USA.</textarea>
             <h2 id="fn-h">Screening funnel</h2>
             <div class="sub">From registry search to closest matches. Click a step to see those trials.</div>
             <div id="fn-chart"></div>
-          </section>
-          <section class="dcard" aria-labelledby="cr-h">
-            <h2 id="cr-h">Cost race, call by call</h2>
-            <div class="sub" id="cr-sub">Running total of this run's model cost, next to the same tokens priced at the Claude Opus estimate. Hover for each call.</div>
-            <svg id="cost-svg" role="img" aria-label="Cost chart"></svg>
-          </section>
-          <section class="dcard" aria-labelledby="md-h">
-            <h2 id="md-h">Model routing</h2>
-            <div class="sub">Which models <code>model="auto"</code> sent this run's calls to, with average response time and cost.</div>
-            <div id="md-chart"></div>
           </section>
         </div>
         <div id="dtip" hidden></div>
@@ -588,6 +652,18 @@ City: Boston, Massachusetts, USA.</textarea>
           <div class="row" id="nx-speed"></div>
           <div class="row" id="nx-route"></div>
         </div>
+        <div id="techdash" hidden>
+          <section class="dcard" aria-labelledby="cr-h">
+            <h2 id="cr-h">Cost race, call by call</h2>
+            <div class="sub" id="cr-sub">Running total of this run's model cost, next to the same tokens priced at the Claude Opus estimate. Hover for each call.</div>
+            <svg id="cost-svg" role="img" aria-label="Cost chart"></svg>
+          </section>
+          <section class="dcard" aria-labelledby="md-h">
+            <h2 id="md-h">Model routing</h2>
+            <div class="sub">Which models <code>model="auto"</code> sent this run's calls to, with average response time and cost.</div>
+            <div id="md-chart"></div>
+          </section>
+        </div>
         <div id="trace">
           <h2>Agent trace <span id="tracecount" style="font-weight:400;color:var(--muted);font-size:12px"></span></h2>
           <p class="sub">Every step of the run by agent: which model answered, how long it took and what it cost. Rule-based steps and cache hits make no model call.</p>
@@ -618,7 +694,7 @@ const NO_MOTION = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // Dashboard state (the dashboard code is in its own script at the end of the page).
 const DASH = { u: 4, p: 40, mode: "fail", cat: null, fetched: null, pending: false, dots: new Map() };
 function scheduleDash() {  // redraw at most ~6 times a second, and only while the tab is open
-  if (DASH.pending || $("tab-dash").hidden || typeof renderDash !== "function") return;
+  if (DASH.pending || ($("tab-dash").hidden && $("tab-agents").hidden) || typeof renderDash !== "function") return;
   DASH.pending = true;
   setTimeout(() => { DASH.pending = false; renderDash(); }, 160);
 }
@@ -726,7 +802,7 @@ function showTab(name) {
   document.querySelectorAll(".tabs button").forEach(b => { b.classList.toggle("on", b.dataset.tab === name); b.setAttribute("aria-selected", String(b.dataset.tab === name)); });
   ["dash", "trials", "questions", "agents"].forEach(n => $(`tab-${n}`).hidden = n !== name);
   if (name === "trials" && typeof V3 !== "undefined" && V3.active && V3.ready) { resize3d(); sync3d(); }  // resume 3D
-  if (name === "dash" && typeof renderDash === "function") renderDash();
+  if ((name === "dash" || name === "agents") && typeof renderDash === "function") renderDash();
 }
 document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
 function setFilter(f) {
@@ -785,7 +861,7 @@ let pending = false;
 function schedule() {  // batch redraws to one per animation frame
   if (pending) return;
   pending = true;
-  requestAnimationFrame(() => { pending = false; renderGrid(); renderTiers(); if (selected !== null) renderDetail(); scheduleDash(); });
+  requestAnimationFrame(() => { pending = false; renderGrid(); renderTiers(); renderHero(); if (selected !== null) renderDetail(); scheduleDash(); });
 }
 
 function handle(event, d) {
@@ -809,7 +885,7 @@ function handle(event, d) {
     case "trial_error": trials[d.trial].error = d.error; break;
     case "criterion":
       if (d.verdict !== "skipped") live.checks++;
-      trials[d.trial].results[d.index] = d; schedule(); return;
+      trials[d.trial].results[d.index] = d; feedPush(d); schedule(); return;
     case "patient": $("patient").value = d.patient; updatePreview(); break;
     case "agent": addTrace(d); return;
     case "interview": showInterview(d); return;
@@ -831,9 +907,10 @@ function handle(event, d) {
       tweenNum($("t-closest"), tc["closest match"] ?? 0);
       tweenNum($("t-need"), tc["needs more information"] ?? 0);
       tweenNum($("t-ne"), tc["not eligible"] ?? 0); $("progbar").style.width = "100%";
+      setTimeout(feedHighlights, NO_MOTION ? 0 : 900);  // let the last live rows land first
       const sp = d.second_pass;
-      $("status").textContent = `${prefilterMsg} Done. Closest matches first (no fails, few unknowns), then trials that need more information.`
-        + (sp ? ` Second pass: ${sp.second_pass_runs} low-confidence criteria re-checked, ${sp.disagreed_set_to_unknown} disagreed (set to unknown).` : "");
+      $("status").textContent = `${prefilterMsg} Done.`
+        + (sp ? ` Second pass: ${sp.second_pass_runs} unsure rules re-checked, ${sp.disagreed_set_to_unknown} disagreed and were set to missing.` : "");
       if (d.saved_as) { $("status").textContent += ` Saved for replay as ${d.saved_as}.`; loadSaved(); }
       // only a run recorded on this server is worth downloading; a replay just re-streamed a file we already have
       $("dlbox").style.display = d.saved_as && !d.replayed_from ? "" : "none";
@@ -902,6 +979,7 @@ function tick() {
   if (replaying) return;  // a replay shows the original run's numbers, not live ones
   const secs = (performance.now() - live.start) / 1000;
   $("s-secs").textContent = secs.toFixed(1);
+  $("h-secs").textContent = secs.toFixed(1); $("h-secs-l").textContent = "seconds";
   $("s-rate").textContent = secs > 0 ? (live.checks / secs).toFixed(1) : "0.0";
 }
 function startTimer() { live.start = performance.now(); live.checks = 0; clearInterval(live.timer); live.timer = setInterval(tick, 200); tick(); }
@@ -935,25 +1013,140 @@ fetch("/savings-basis").then(r => r.json()).then(b => { savingsBasis = b; render
 const money = x => x >= 1 ? `$${x.toFixed(2)}` : x >= 0.01 ? `$${x.toFixed(3)}` : `$${x.toFixed(4)}`;
 const ktok = n => n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}k` : String(n);
 
+// Hero strip: trials, seconds, cost and the Opus multiple, plus a cost sparkline.
+const HERO = { cost: null, base: null };
+function renderHero() {
+  const st = lastStats || {}, o = nexusOriginal, done = trials.filter(t => t.score).length;
+  const set = (id, v) => { if ($(id).innerHTML !== v) $(id).innerHTML = v; };
+  if (!trials.length) {
+    ["h-trials", "h-cost", "h-x"].forEach(id => set(id, "–")); if (!busy) set("h-secs", "–");
+    set("h-trials-l", "trials screened"); set("h-cost-l", "per patient"); drawSpark(); return;
+  }
+  set("h-trials", `${done}<small> / ${trials.length}</small>`);
+  set("h-trials-l", st.criteria_checked ? `trials · ${st.criteria_checked} rules checked` : "trials screened");
+  if (o && o.total_s != null) { set("h-secs", (+o.total_s).toFixed(1)); set("h-secs-l", "seconds (original run)"); }
+  else if (!busy && st.elapsed_s != null) { set("h-secs", (+st.elapsed_s).toFixed(1)); set("h-secs-l", "seconds"); }
+  const cost = HERO.cost, base = HERO.base;
+  set("h-cost", cost ? money(cost) : cost === 0 ? "$0.00" : "–");
+  set("h-cost-l", `per patient · ${trials.length} trials${o ? (o.followup ? " · incl. live follow-up" : " · original run") : ""}`);
+  if (base && cost && base > cost) { set("h-x", `~${(base / cost).toFixed(0)}×`); set("h-x-l", `cheaper than ${esc(opusName())}<br>(estimate)`); }
+  else set("h-x", "–");
+  drawSpark();
+}
+function drawSpark() {  // cumulative cost per model call: this run vs the same tokens at Opus prices
+  const svg = $("h-spark"), b = savingsBasis, pm = b && b.available ? b.per_million : null;
+  const calls = traceState.rows.filter(r => r.model && !/no model/.test(r.model) && !r.error);
+  svg.parentNode.style.visibility = calls.length ? "" : "hidden";
+  if (!calls.length) { svg.innerHTML = ""; return; }
+  let a = 0, o = 0; const A = [0], O = [0], canBase = !!pm && calls.every(r => "pt" in r);
+  for (const r of calls) {
+    a += r.cost || 0; A.push(a);
+    if (canBase) {
+      const c = r.cached || 0, w = r.cache_write || 0;
+      o += ((r.pt - c - w) * (pm.input || 0) + c * (pm.cache_read || 0) + w * (pm.cache_write || 0) + (r.ct || 0) * (pm.output || 0)) / 1e6;
+      O.push(o);
+    }
+  }
+  // x spans the whole run when the call count is known, so the lines grow left to right as it plays
+  const n = Math.max(calls.length, busy && nexusOriginal && nexusOriginal.requests || 0, 1);
+  const top = Math.max(a, o) || 1, X = k => (k / n) * 200, Y = v => 50 - (v / top) * 46;
+  const path = arr => arr.map((v, k) => `${k ? "L" : "M"}${X(k).toFixed(1)},${Y(v).toFixed(1)}`).join("");
+  const line = (arr, col) => `<path d="${path(arr)}" fill="none" stroke="${col}" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/>`;
+  svg.innerHTML = `<line x1="0" x2="200" y1="50" y2="50" stroke="rgba(255,255,255,.15)" vector-effect="non-scaling-stroke"/>`
+    + (O.length > 1 ? line(O, "#f47230") : "") + line(A, "#93c5fd");
+}
+
+// ---------------------------------------------------------------- "Watch it think" feed
+// While a run streams: the latest verdicts with the model's reason (sampled so it
+// stays readable at 10x). After it: a carousel of the rules TrialSprint refused to
+// guess, two checks that disagreed first, then missing facts it turned into questions.
+const FEED = { q: null, timer: null, last: 0, picks: [], k: 0, auto: null, hold: false };
+const FEEDV = { pass: "✓ meets", fail: "✕ rules out", unknown: "? missing" };
+const ruleText = (ti, ci) => ((trials[ti]?.criteria || [])[ci]?.text || "").replace(/^\[[^\]]*\]\s*/, "");
+const disagreed = d => !!(d.first_pass && d.second_pass && d.first_pass.verdict !== d.second_pass.verdict);
+function feedReset() {
+  clearTimeout(FEED.timer); clearInterval(FEED.auto);
+  Object.assign(FEED, { q: null, timer: null, last: 0, picks: [], k: 0, auto: null });
+  $("feed").hidden = true; $("feed").classList.remove("done"); $("feed-list").innerHTML = ""; $("feed-nav").hidden = true;
+  $("feed-h").textContent = "Watch it think";
+  $("feed-sub").textContent = "each rule, the verdict and the model's reason, as they stream in";
+}
+function feedPush(d) {
+  if (!FEEDV[d.verdict] || d.not_applicable || !d.reason) return;
+  if (!FEED.q || disagreed(d) || !disagreed(FEED.q)) FEED.q = d;  // a disagreement is worth showing over a plain verdict
+  if (!FEED.timer) FEED.timer = setTimeout(() => {
+    FEED.timer = null; FEED.last = performance.now();
+    if (FEED.q) { feedRow(FEED.q); FEED.q = null; }
+  }, Math.max(0, 420 - (performance.now() - FEED.last)));
+}
+function feedRowHTML(d, big) {
+  const t = trials[d.trial] || {}, rule = ruleText(d.trial, d.index);
+  const dis = disagreed(d), chip = `<span class="vchip ${d.verdict}">${FEEDV[d.verdict]}</span>`;
+  const head = `<span class="rule"><span class="id">${esc(t.nct_id || "")}</span>${esc(rule)}</span>`;
+  if (!big) return `${chip}<span class="ftxt">${head}<span class="why">${esc(dis ? "Two checks disagreed, so it is marked missing instead of guessed." : d.reason)}</span>`
+    + `${d.verdict === "unknown" && d.question ? `<span class="ask">Would ask: ${esc(d.question)}</span>` : ""}</span>`;
+  if (dis) {
+    const p = (x, n) => `<div class="chk"><b>${n} check: ${FEEDV[x.verdict]}</b>${esc(x.reason || "")}</div>`;
+    return `<span class="ftxt">${head}<div class="checks">${p(d.first_pass, "First")}${p(d.second_pass, "Second")}</div>`
+      + `<span class="verdictline">The two checks disagree → marked missing, not guessed.${d.question ? ` It asks instead: “${esc(d.question)}”` : ""}</span></span>`;
+  }
+  return `<span class="ftxt">${head}<span class="why">${chip} ${esc(d.reason)}</span>`
+    + `${d.question ? `<span class="ask">It asks instead: “${esc(d.question)}”</span>` : ""}</span>`;
+}
+function feedRow(d) {
+  $("feed").hidden = false;
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "frow" + (NO_MOTION ? "" : " in"); b.innerHTML = feedRowHTML(d, false);
+  b.onclick = () => openDrawer(d.trial);
+  const list = $("feed-list"); list.prepend(b);
+  while (list.children.length > 3) list.lastChild.remove();
+}
+function feedHighlights() {
+  clearTimeout(FEED.timer); FEED.timer = null; FEED.q = null;
+  const dis = [], asks = [];
+  trials.forEach(t => Object.values(t.results || {}).forEach(d => {
+    if (!d || d.verdict !== "unknown") return;
+    if (disagreed(d)) dis.push(d);
+    else if (d.question && t.score && !t.score.fail) asks.push(d);  // facts that could open a still-possible trial
+  }));
+  FEED.picks = [...dis, ...asks.slice(0, 12)];
+  if (!FEED.picks.length) return;
+  $("feed").hidden = false; $("feed").classList.add("done");
+  $("feed-h").textContent = "Where it refused to guess";
+  $("feed-sub").textContent = dis.length
+    ? `${dis.length} rule${dis.length === 1 ? "" : "s"} where two checks disagreed, then facts it would ask about`
+    : "missing facts it turned into questions instead of guessing";
+  $("feed-nav").hidden = false; FEED.k = 0; feedShow();
+  clearInterval(FEED.auto);
+  if (!NO_MOTION) FEED.auto = setInterval(() => { if (!FEED.hold && !document.hidden) { FEED.k = (FEED.k + 1) % FEED.picks.length; feedShow(); } }, 6000);
+}
+function feedShow() {
+  const d = FEED.picks[FEED.k]; if (!d) return;
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "frow big" + (NO_MOTION ? "" : " in"); b.innerHTML = feedRowHTML(d, true);
+  b.setAttribute("aria-label", `Open ${trials[d.trial]?.nct_id || "trial"} to see every rule`);
+  b.onclick = () => openDrawer(d.trial);
+  $("feed-list").replaceChildren(b);
+  $("feed-pos").textContent = `${FEED.k + 1} / ${FEED.picks.length}`;
+}
+$("feed-prev").onclick = () => { if (FEED.picks.length) { FEED.k = (FEED.k - 1 + FEED.picks.length) % FEED.picks.length; feedShow(); } };
+$("feed-next").onclick = () => { if (FEED.picks.length) { FEED.k = (FEED.k + 1) % FEED.picks.length; feedShow(); } };
+["mouseenter", "focusin"].forEach(e => $("feed").addEventListener(e, () => FEED.hold = true));
+["mouseleave", "focusout"].forEach(e => $("feed").addEventListener(e, () => FEED.hold = false));
+
 function renderHighlight(cost, base) {
+  HERO.cost = cost; HERO.base = base; renderHero();
   const st = lastStats || {}, done = trials.filter(t => t.score).length;
-  if (!trials.length) { $("hl").innerHTML = ""; return; }
-  if (nexusOriginal && nexusOriginal.followup) {  // replayed run + live calls: never mix the two
+  // the hero strip shows the run's figures; this line only appears to split a replay from live follow-up calls
+  if (!trials.length || !(nexusOriginal && nexusOriginal.followup)) { $("hl").innerHTML = ""; return; }
+  {  // replayed run + live calls: never mix the two
     const o = nexusOriginal, live = traceState.rows.slice(o.origRows || 0).filter(r => !r.error);
     const liveCost = live.reduce((a, r) => a + (r.cost || 0), 0);
     $("hl").innerHTML = [`<span><b>${done}</b>/${trials.length} trials</span>`,
       o.total_s != null ? `<span><b>${o.total_s.toFixed(1)} s</b> (original)</span>` : "",
       o.cost_usd != null ? `<span><b>${money(o.cost_usd)}</b> model cost (original)</span>` : "",
       `<span>+ <b>${money(liveCost)}</b> live follow-up</span>`].join("");
-    return;
   }
-  const secs = nexusOriginal && !nexusOriginal.followup && nexusOriginal.total_s != null ? nexusOriginal.total_s : st.elapsed_s;
-  const parts = [`<span><b>${done}</b>/${trials.length} trials</span>`];
-  if (secs != null) parts.push(`<span><b>${(+secs).toFixed(1)} s</b>${nexusOriginal && !nexusOriginal.followup ? " (original)" : ""}</span>`);
-  if (st.criteria_checked) parts.push(`<span><b>${st.criteria_checked}</b> criteria checked</span>`);
-  if (cost != null) parts.push(`<span><b>${money(cost)}</b> model cost</span>`);
-  if (base && cost != null && base > cost) parts.push(`<span class="save">~${(base / Math.max(cost, 1e-9)).toFixed(0)}× cheaper than ${esc(opusName())} (estimate)</span>`);
-  $("hl").innerHTML = parts.join("");
 }
 function opusName() {
   const b = savingsBasis || {};
@@ -1191,7 +1384,7 @@ function showReplay(d) {
   document.querySelectorAll(".examples .ex").forEach(x => x.classList.toggle("sel", String(x.dataset.ex) === String(d.example)));
   const speed = d.speed === 0 ? "instantly" : `at ${d.speed}x speed`;
   $("replaybanner").style.display = "block";
-  $("replaybanner").innerHTML = `Replay of a saved run <span class="sub">· recorded ${esc(d.saved_at)} (${esc(d.mode)} mode), played back ${speed}. No model calls; all numbers below are from the original run.</span>`;
+  $("replaybanner").innerHTML = `${AUTOPLAY.on ? "Playing a real recorded run" : "Replay of a saved run"} <span class="sub">· recorded ${esc(d.saved_at)}, played ${speed} · no model calls, every number is from the original run</span>`;
   $("l-secs").textContent = "seconds total (original)";
   $("s-secs").textContent = d.total_s != null ? d.total_s.toFixed(1) : "-";
   $("l-rate").textContent = "checks per second (original)";
@@ -1219,7 +1412,7 @@ function clearReplay() {
 function resetView() {
   clearReplay();
   clearError();
-  trials = []; order = []; selected = null; runId = null; prefilterMsg = ""; lastSaved = null; prevV.clear(); renderGrid();
+  trials = []; order = []; selected = null; runId = null; prefilterMsg = ""; lastSaved = null; prevV.clear(); renderGrid(); feedReset();
   DASH.fetched = null; DASH.cat = null; scheduleDash();
   renderTiers(); setFilter("all"); $("search").value = ""; query = "";
   $("hl").innerHTML = ""; $("b-questions").textContent = "–"; $("b-questions").classList.remove("hot");
@@ -1269,7 +1462,7 @@ async function loadSaved() {
       ? d.runs.map(r => `<option value="${esc(r.name)}">${r.label ? esc(r.label) + ": " : esc(r.saved_at) + ": "}${r.trials} trials, ${r.total_s}s${r.tiers ? ", closest matches: " + (r.tiers["closest match"] ?? r.tiers["strong match"] ?? 0) : ""}</option>`).join("")
       : '<option value="">No saved runs yet</option>';
     selectExampleRun(document.querySelector(".examples .ex.sel")?.dataset.ex);
-  } catch (e) { /* replay list is optional */ }
+  } catch (e) { $("saved").innerHTML = '<option value="">Could not load saved runs</option>'; }
 }
 
 $("replay").onclick = async () => {
@@ -1278,7 +1471,7 @@ $("replay").onclick = async () => {
   setBusy(true); resetView();
   try { await streamSSE("/replay", { name, speed: +$("speed").value }); }
   catch (e) { showFetchError(e); }
-  setBusy(false);
+  setBusy(false); AUTOPLAY.on = false;
   // Merging questions calls the model, so after a replay it only runs on request.
   $("tqlist").innerHTML = '<button id="loadq" class="secondary" style="width:100%">Find the fewest questions to ask (uses the model)</button>'
     + '<p class="muted small">After a replay this is optional: merging the questions makes one small live model call.</p>';
@@ -1388,9 +1581,22 @@ async function loadConfig() {
   $("livenote").textContent = notes.join(" ");
 }
 
+// First visit: play Example 1's recorded run at once, so the page shows a real
+// result without a click. Free (no model calls). Skip with ?autoplay=0.
+const AUTOPLAY = { on: false };
+function autoplay() {
+  if (new URLSearchParams(location.search).get("autoplay") === "0" || busy || trials.length) return;
+  const r = savedRuns.find(r => r.demo && String(r.example) === "1");
+  if (!r) return;
+  $("saved").value = r.name;
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) $("speed").value = "0";
+  AUTOPLAY.on = true;
+  $("replay").click();
+}
+
 updatePreview();
 updateCostNote();
-loadConfig().then(loadSaved);
+loadConfig().then(loadSaved).then(autoplay);
 </script>
 <script>
 // ================================================================ 3D constellation
@@ -1756,9 +1962,14 @@ const TNAME = { "closest match": "closest match", "needs more information": "nee
 const modelCalls = () => traceState.rows.filter(r => r.model && !/no model/.test(r.model) && !r.error);
 
 function renderDash() {
+  if (!$("tab-agents").hidden) {  // cost race and routing live with the agent trace
+    $("techdash").hidden = !trials.length;
+    if (trials.length) { renderCost(); renderModels(); }
+  }
+  if ($("tab-dash").hidden) return;
   $("dash-empty").hidden = trials.length > 0; $("dash").hidden = !trials.length;
   if (!trials.length) { DASH.dots.clear(); $("wi-svg").innerHTML = ""; $("bl-chart").innerHTML = ""; $("bl-list").innerHTML = ""; return; }
-  renderWhatIf(); renderBlockers(); renderFunnel(); renderCost(); renderModels();
+  renderWhatIf(); renderBlockers(); renderFunnel();
 }
 addEventListener("resize", () => scheduleDash());
 
@@ -1795,6 +2006,10 @@ function renderWhatIf() {
   const rx = X(DASH.p / 100), top = Math.max(m.t, Y(DASH.u + 0.5)), bottom = m.t + ih;
   sv("rect", { class: "region", x: rx, y: top, width: Math.max(0, m.l + iw - rx), height: Math.max(0, bottom - top), "data-drag": "box" }, bg);
   sv("text", { class: "rlabel", x: Math.min(rx + 8, m.l + iw - 104), y: bottom - 8 }, fg).textContent = "closest matches";
+  if (!DASH.touched) {  // invite the first drag; gone after any change to the rule
+    sv("circle", { class: "hintring", cx: rx, cy: top, r: 8 }, fg);
+    sv("text", { class: "hinttxt", x: rx - 14, y: top + 4, "text-anchor": "end" }, fg).textContent = "drag me →";
+  }
   sv("circle", { class: "handle", cx: rx, cy: top, r: 8, "data-drag": "handle" }, fg);
 
   const counts = { "closest match": 0, "needs more information": 0, "not eligible": 0 }, up = [], down = [], stack = {}, seen = new Set();
@@ -1833,7 +2048,7 @@ function renderWhatIf() {
 function setWhatIf(u, p) {
   u = Math.max(0, Math.min(15, Math.round(u))); p = Math.max(0, Math.min(100, Math.round(p / 5) * 5));
   if (u === DASH.u && p === DASH.p) return;
-  DASH.u = u; DASH.p = p; $("wi-u").value = u; $("wi-p").value = p;
+  DASH.touched = true; DASH.u = u; DASH.p = p; $("wi-u").value = u; $("wi-p").value = p;
   renderWhatIf();
 }
 $("wi-u").oninput = () => setWhatIf(+$("wi-u").value, DASH.p);
