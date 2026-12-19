@@ -1,32 +1,73 @@
 # TrialSprint
 
-**Screens a patient against every recruiting clinical trial, rule by rule, in
-seconds, and never guesses.** Every eligibility criterion is marked *meets*,
-*rules out* or *missing information*; when two checks disagree, the rule is
-marked missing instead of guessed, and missing facts become the fewest
-questions worth asking.
+**TrialSprint checks one cancer patient against every recruiting clinical trial, rule by rule, in about 30 seconds, and never guesses.**
 
-**50 trials · 829 rules · 32 s · $0.45 per patient · ~12× cheaper than Claude Opus (estimate)**
+A patient with lung cancer may be able to join dozens of trials. Each trial has 20 to 30 eligibility rules (lab values, past treatments, biomarkers, stage), and a research coordinator reads them by hand, one trial at a time. TrialSprint does that reading for every trial at once, and shows its work.
 
-**Try it:** https://trialsprint.onrender.com: a recorded run plays on its own;
-*Try it live (free)* screens your own invented patient against 10 trials.
+**Try it:** https://trialsprint.onrender.com
+- A recorded run plays by itself when the page opens (free, no model calls).
+- **Try it live (free)** screens your own invented patient against 10 recruiting trials, live, with no passcode.
 
-> **Screening aid only. Not medical advice.** Use invented patient data only.
+> **Screening aid only. Not medical advice.** Use invented patient data only, never a real patient's details.
 
 ![TrialSprint playing a recorded run: headline numbers, tiers, the live verdict feed, then the rules it refused to guess](docs/demo.gif)
 
+## What it does, in plain words
+
+1. **It reads the patient and the trials.** The patient is a short text summary. The trials come live from ClinicalTrials.gov.
+2. **It checks every rule and gives one of three answers:**
+   - **meets** the rule,
+   - **rules out** the patient,
+   - **missing information**: the summary does not say enough to decide.
+3. **It never guesses.** If the summary does not settle a rule, the rule is marked missing, not filled in. If the answer is unsure, a second, slower check reviews it; if the two checks disagree, the rule stays missing.
+4. **It turns missing facts into questions**, best first: the ones whose answers could open the most trials.
+5. **Agents can ask the chart.** The questioner picks a question, the chart agent answers from the patient's (invented) chart and must quote the line it used, and code checks the quote is really there. Then only the rules that answer touches are re-checked.
+
+Every trial then lands in one of three tiers:
+
+| Tier | Meaning |
+| --- | --- |
+| **Closest match** | No rule rules the patient out, at most 4 rules are missing, and at least 40% are met |
+| **Need more information** | No rule rules the patient out, but more is missing |
+| **Not eligible** | At least one rule rules the patient out |
+
+**What you see on the page**
+
+- **Headline numbers**: trials checked, seconds, cost per patient, and how much cheaper it was than the same tokens on Claude Opus 5.5 (an estimate).
+- **Watch it think**: each rule, its verdict and the model's reason, streaming in live.
+- **Where it refused to guess**: real cases where the two checks disagreed, shown side by side.
+- **What-if chart**: drag the green box to change the rule for "closest match" and see which trials move. The official tiers never change.
+- **Map**: the nearest recruiting site of each trial and its distance from the patient's city. For the example patient, the only closest match recruits in Newcastle, England, 3,145 miles from Boston.
+- **Questions & autopilot**, **Agents & Nexus** (every step, model, time and cost), and a **3D constellation** where each trial is a tower coloured by tier.
+
 ![3D constellation: one tower per trial, rings by tier](docs/screenshot-3d.jpg)
 
-## Quickstart
+![Autopilot interview: questioner, chart agent with quotes, screener re-checks](docs/screenshot-autopilot.jpg)
 
-```bash
-python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-cp .env.example .env                       # add FIREWORKS_API_KEY=...
-.venv/bin/uvicorn main:app --port 8000     # open http://localhost:8000
-.venv/bin/python -m pytest -q tests        # 82 tests (offline, plus a few live calls)
-```
+## Results at a glance
 
-## How it works
+| | |
+| --- | --- |
+| Speed | 50 trials (830-910 rules) in 27-54 s; 294 trials in 140 s |
+| Cost | $0.43-0.60 per 50-trial run; 12-15x below the same tokens on Claude Opus 5.5 (estimate, prices from the Fireworks Usage Savings API) |
+| Accuracy | 49/50 on a hand-labelled set of 50 rules (see Evaluation) |
+| Consistency | Example 1 run 3 times: same tier totals; 47/50 trials and 814/860 rules unchanged |
+| Tests | 82 |
+| Accessibility | axe-core: 0 WCAG 2.1 AA violations across all page states |
+
+One recorded run: **50 trials, 829 rules, 32 seconds, $0.45**.
+
+## What it does not do (limits)
+
+- **Invented data only.** Patients and the autopilot's charts are written for the demo.
+- **One condition tested:** non-small cell lung cancer.
+- **Small evaluation, labelled by non-clinicians:** 50 rules for one invented patient. A clinician review would be the next step.
+- **Not fully deterministic.** Across 3 identical runs, 8 of 860 rules flipped between meets and rules out; 3 of 50 trials changed tier.
+- **Registry wording can be ambiguous.** Exclusions worded as requirements (6 of 3,120 seen) are left as "missing" with a note to check the protocol.
+- **Distances are city to city**, from the patient's "City:" line to the trial site's city, not door to door.
+- **Breastfeeding when only "postmenopausal" is stated** stays "missing" (eval row 32); deliberately not tuned.
+
+## How it works (technical)
 
 ```mermaid
 flowchart LR
@@ -50,58 +91,39 @@ flowchart LR
   end
 ```
 
-![Autopilot interview: questioner, chart agent with quotes, screener re-checks](docs/screenshot-autopilot.jpg)
+Quickstart:
 
-## Results at a glance
-
-| | |
-| --- | --- |
-| Speed | 50 trials (830-910 criteria) in 27-54 s; 294 trials in 140 s |
-| Cost | $0.43-0.60 per 50-trial run; 12-15x below the same tokens on Claude Opus 5.5 (estimate, prices from the Fireworks Usage Savings API) |
-| Accuracy | 49/50 on a hand-labelled set of 50 criteria (see Evaluation) |
-| Consistency | Example 1 run 3 times: identical tier totals, 47/50 trials and 814/860 criteria unchanged |
-| Tests | 82 |
-| Accessibility | axe-core: 0 WCAG 2.1 AA violations across all page states |
-
-For the submission: [video script](docs/video-script.md) ·
-[measure the time saved](docs/time-saved.md) · Nexus dashboard screenshots go in
-`docs/nexus-analytics.png` and `docs/nexus-savings.png`.
-
-## Honest limits
-
-- **Invented data only.** Patients and the autopilot's charts are written for
-  the demo. The charts contain facts the summary does not, including
-  unfavourable ones; the chart agent may only answer what a chart states.
-- **One condition tested:** non-small cell lung cancer.
-- **Small evaluation, labelled by non-clinicians:** 50 criteria for one
-  invented patient. A clinician review would be the next step.
-- **Not fully deterministic.** Across 3 identical runs, 8 of 860 criteria
-  flipped between meets and rules out; 3 of 50 trials changed tier.
-- **Registry text can be ambiguous.** Exclusions worded as requirements
-  (6 of 3,120 seen) are left as "missing" with a protocol-check note.
-- **Breastfeeding when only "postmenopausal" is stated** stays "missing" (eval
-  row 32); deliberately not tuned.
+```bash
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+cp .env.example .env                       # add FIREWORKS_API_KEY=...
+.venv/bin/uvicorn main:app --port 8000     # open http://localhost:8000
+.venv/bin/python -m pytest -q tests        # 82 tests (offline, plus a few live calls)
+```
 
 ## Built with Fireworks Nexus
 
-TrialSprint was built in one coding session with a coding agent connected to
-Fireworks Nexus, using **Nexus Auto** (open + closed weights): Nexus picked the
-model for each turn of the session while the app was designed, written, tested
-and debugged. Usage and savings are shown in the Nexus Analytics and Savings
-dashboards (screenshots: `docs/nexus-analytics.png`, `docs/nexus-savings.png`).
+TrialSprint was built in one coding session with a coding agent connected to Fireworks Nexus, using **Nexus Auto** (open and closed models): Nexus picked the model for each turn while the app was designed, written, tested and debugged. Usage and savings are shown in the Nexus Analytics and Savings dashboards (screenshots: `docs/nexus-analytics.png`, `docs/nexus-savings.png`).
 
-The app itself calls the Fireworks inference API directly (`llm.py`), also with
-`model="auto"`, so each run routes its calls across the models Fireworks picks
-(e.g. DeepSeek, Kimi and GLM families appear in the stats bar). Model settings:
+The app itself calls the Fireworks inference API directly (`llm.py`), also with `model="auto"`, so each run routes its calls across the models Fireworks picks (DeepSeek, Kimi and GLM families appear in the stats bar). Model settings:
 
 | Where | Setting |
 | --- | --- |
 | Model | `auto` (Fireworks picks the model per call; the page shows which one answered) |
-| Splitting eligibility into criteria | `reasoning_effort="none"`, `temperature=0` |
-| First-pass criterion checks (batches of up to 10) | default reasoning, `temperature=0` |
-| Second pass for low-confidence criteria | `reasoning_effort="high"`, `temperature=0` |
+| Splitting eligibility into rules | `reasoning_effort="none"`, `temperature=0` |
+| First-pass rule checks (batches of up to 10) | default reasoning, `temperature=0` |
+| Second pass for low-confidence rules | `reasoning_effort="high"`, `temperature=0` |
 | Output | strict JSON asked for in the prompt and parsed by code; malformed batches fall back to single calls |
 | Cost | read from Fireworks `usage.cost` and shown per run on the page |
+
+## How this was built (disclosure)
+
+- Built during the Fireworks Ultra-fast Buildathon (December 14-20, 2026); `BUILDLOG.md` lists what was added when.
+- Pair-built with an AI coding assistant connected to Fireworks Nexus with **Nexus Auto** (open and closed models). Nexus routed the model for each turn of the build session, and the Nexus Analytics and Savings dashboards show that session's usage.
+- At runtime the app calls the Fireworks inference API with `model="auto"` for screening, question merging and the autopilot's chart agent.
+- Third-party software and data: FastAPI, httpx, uvicorn, ClinicalTrials.gov API v2 (trial data and sites), Three.js (MIT), Leaflet (BSD-2-Clause), Esri light-gray basemap tiles. The rest was written during the buildathon.
+- The evaluation labels come from `eval/patient.txt`; results are in `eval/` and `BUILDLOG.md`. Numbers marked "estimate" are estimates.
+
+For the submission: [video script](docs/video-script.md) · [measure the time saved](docs/time-saved.md).
 
 ## Setup
 
