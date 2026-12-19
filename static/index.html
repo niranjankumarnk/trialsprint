@@ -141,6 +141,11 @@
   .frow.big .verdictline { font-size:12.5px; margin-top:6px; color:var(--agent); font-weight:700; }
   #wi-svg .hintring { fill:none; stroke:var(--accent); stroke-width:2; pointer-events:none; opacity:0; }
   #wi-svg .hinttxt { font-size:11px; font-weight:700; fill:var(--accent); pointer-events:none; }
+  .examples .fhirex { border-style:dashed; }
+  .examples .fhirex b::after { content:"EHR"; margin-left:6px; font-size:10px; font-weight:800; letter-spacing:.4px; color:var(--agent); background:var(--agent-soft); border-radius:4px; padding:1px 5px; vertical-align:1px; }
+  .fhirload { margin-top:8px; font-size:12px; color:var(--muted); }
+  .fhirload label { display:block; margin-bottom:4px; font-weight:600; }
+  .fhirload input { font-size:12px; max-width:100%; }
   #hl { font-size:13px; color:#374151; display:flex; flex-wrap:wrap; gap:6px 14px; }
   #hl b { font-variant-numeric:tabular-nums; } #hl .save { color:var(--pass); font-weight:700; }
   #status { color:var(--muted); font-size:13px; margin-top:8px; min-height:20px; }
@@ -438,6 +443,7 @@
         <button type="button" class="ex sel" data-ex="1"><b>Example 1 · Stage IV, after treatment</b><span>62 F · adenocarcinoma · KRAS G12C · PD-L1 60% · after chemo-immunotherapy</span></button>
         <button type="button" class="ex" data-ex="2"><b>Example 2 · Stage III, untreated</b><span>54 M · adenocarcinoma · EGFR exon 19 · resectable · treatment-naive</span></button>
         <button type="button" class="ex" data-ex="3"><b>Example 3 · Stage IV squamous</b><span>71 F · PD-L1 &lt;1% · two prior lines · treated brain metastases · ECOG 2</span></button>
+        <button type="button" class="ex fhirex" data-ex="4"><b>Example 4 · From an EHR record (FHIR)</b><span>Synthea synthetic patient · 56 M · NSCLC stage I · read from 1,194 FHIR resources</span></button>
       </div>
       <details id="patientbox">
         <summary><span id="ppreview">Invented patient summary</span><span class="edit">Edit</span></summary>
@@ -453,6 +459,8 @@ Key labs (December 2026): ANC 2.4 x10^9/L, hemoglobin 11.3 g/dL, platelets 215 x
 ECOG performance status: 1.
 Other: former smoker (30 pack-years, quit 2015), controlled hypertension, not pregnant (postmenopausal).
 City: Boston, Massachusetts, USA.</textarea>
+        <div class="fhirload"><label for="fhirfile">Or load a FHIR R4 record (.json bundle, synthetic data only)</label>
+          <input type="file" id="fhirfile" accept=".json,application/json,application/fhir+json"></div>
       </details>
 
       <div class="step gap"><span class="num">2</span> Screen</div>
@@ -972,7 +980,7 @@ function handle(event, d) {
       $("status").textContent = `${ne} trial${ne === 1 ? " has" : "s have"} a rule that rules the patient out. ${c + need} ${c + need === 1 ? "is" : "are"} still possible. `
         + (c ? `${c} ${c === 1 ? "is a closest match" : "are closest matches"}.` : "No trial is a closest match yet.");
       if (sp) $("sp-note").textContent = `Second pass: ${sp.second_pass_runs} unsure rules re-checked, ${sp.disagreed_set_to_unknown} disagreed and were set to missing.`;
-      if (d.saved_as) { $("status").textContent += ` Saved for replay as ${d.saved_as}.`; loadSaved(); }
+      if (d.saved_as && !(demoCfg.public_demo && !$("passcode").value)) { $("status").textContent += ` Saved for replay as ${d.saved_as}.`; loadSaved(); }
       // only a run recorded on this server is worth downloading; a replay just re-streamed a file we already have
       // in the public demo only the passcode holder can download a run recorded on the server
       $("dlbox").style.display = d.saved_as && !d.replayed_from && !(demoCfg.public_demo && !$("passcode").value) ? "" : "none";
@@ -1552,8 +1560,36 @@ function selectExampleRun(ex) {  // pick the saved run recorded for this example
   const r = savedRuns.find(r => r.demo && String(r.example) === String(ex));
   if (r) $("saved").value = r.name;
 }
+async function loadFhir(promise, label, slot = 4) {
+  $("ppreview").textContent = "Reading the FHIR record…";
+  try {
+    const resp = await promise;
+    if (!resp.ok) throw await errorFrom(resp);
+    const d = await resp.json(), m = d.meta;
+    EXAMPLES[slot] = d.summary;  // slot 5: an uploaded file, labelled by its name
+    if (slot === 5) EX_LABEL[5] = `From FHIR file ${label}`;
+    $("patient").value = d.summary; updatePreview();
+    $("status").textContent = `${label}: read ${m.resources_total.toLocaleString()} FHIR resources and kept ${m.facts} facts for screening. `
+      + `Synthetic patient; dates shifted by ${m.shift_years} years so the record is current. Pick Try it live (free) to screen it.`;
+    $("patientbox").open = true;
+  } catch (e) {
+    $("ppreview").textContent = "Could not read that FHIR record";
+    $("status").textContent = e.message ? `Could not read the FHIR record: ${e.message}` : "Could not read the FHIR record.";
+  }
+}
+$("fhirfile").addEventListener("change", async () => {
+  const f = $("fhirfile").files[0]; if (!f || busy) return;
+  document.querySelectorAll(".examples .ex").forEach(x => x.classList.remove("sel"));
+  await loadFhir(api("/fhir/convert", { method: "POST", headers: { "Content-Type": "application/json" }, body: await f.text() }), f.name, 5);
+  $("fhirfile").value = "";
+});
 document.querySelectorAll(".examples .ex").forEach(b => b.onclick = () => {
   if (busy) return;
+  if (b.dataset.ex === "4") {
+    document.querySelectorAll(".examples .ex").forEach(x => x.classList.toggle("sel", x === b));
+    if (typeof setScreenMode === "function" && demoCfg.live_enabled) setScreenMode("live");
+    return loadFhir(api("/fhir/example"), "Example 4");
+  }
   $("patient").value = EXAMPLES[b.dataset.ex];
   document.querySelectorAll(".examples .ex").forEach(x => x.classList.toggle("sel", x === b));
   selectExampleRun(b.dataset.ex);
@@ -1616,14 +1652,14 @@ $("ntrials").addEventListener("input", updateCostNote);
 $("seg-live").onclick = () => setScreenMode("live");
 
 const EX_LABEL = { 1: "Example 1 · 62 F · stage IV adenocarcinoma, KRAS G12C", 2: "Example 2 · 54 M · stage IIIA, EGFR exon 19, untreated",
-                   3: "Example 3 · 71 F · stage IVB squamous, two prior lines" };
+                   3: "Example 3 · 71 F · stage IVB squamous, two prior lines", 4: "Example 4 · 56 M · NSCLC stage I, from a FHIR record" };
 function updatePreview() {
   const text = $("patient").value, ex = Object.keys(EXAMPLES).find(k => EXAMPLES[k] === text);
   const base = ex || Object.keys(EXAMPLES).find(k => text.startsWith(EXAMPLES[k]));  // example + added answers
   if (!base) document.querySelectorAll(".examples .ex").forEach(x => x.classList.remove("sel"));
   const added = base && !ex ? (text.match(/Additional information - /g) || []).length : 0;
   const line = text.split("\n").map(l => l.trim()).filter(l => l && !/^invented/i.test(l)).slice(0, 2).join(" · ");
-  $("ppreview").textContent = base ? `${EX_LABEL[base]}${added ? ` + ${added} answer${added === 1 ? "" : "s"}` : ""} (invented)`
+  $("ppreview").textContent = base ? `${EX_LABEL[base]}${added ? ` + ${added} answer${added === 1 ? "" : "s"}` : ""} (${+base >= 4 ? "synthetic" : "invented"})`
     : (line.slice(0, 90) || "Write an invented patient summary") + (line.length > 90 ? "…" : "");
 }
 $("patient").addEventListener("input", updatePreview);
