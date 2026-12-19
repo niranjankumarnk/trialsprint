@@ -714,6 +714,12 @@ async def stats():
 
 
 @app.get("/")
+async def landing():
+    """The front page: what TrialSprint does, a try-it-yourself rule quiz, results."""
+    return FileResponse(STATIC / "landing.html", headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/app")
 async def index():
     # no-cache: browsers revalidate, so an updated page is never served stale
     return FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-cache"})

@@ -188,3 +188,10 @@ def test_open_runs_stop_at_the_daily_cap(client, monkeypatch):
     llm.DAILY_COST[time.strftime("%Y-%m-%d", time.gmtime())] = 5.01
     r = client.post("/run", json=run_body())
     assert r.status_code == 429 and r.json()["detail"]["code"] == "daily_cap"
+
+
+def test_front_page_and_screener_routes(client):
+    front = client.get("/")
+    assert front.status_code == 200 and "You be the screener" in front.text and 'href="/app"' in front.text
+    app = client.get("/app")
+    assert app.status_code == 200 and 'id="hero"' in app.text
