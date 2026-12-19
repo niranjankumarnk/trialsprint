@@ -440,7 +440,7 @@ City: Boston, Massachusetts, USA.</textarea>
       </div>
       <div id="livebox">
         <div id="passbox" style="display:none">
-          <label for="passcode">Passcode</label>
+          <label for="passcode" id="passlabel">Passcode</label>
           <input type="password" id="passcode" autocomplete="off" placeholder="Needed for live runs only">
         </div>
         <button id="run" class="bigbtn" aria-describedby="costnote">Run screening</button>
@@ -913,7 +913,8 @@ function handle(event, d) {
         + (sp ? ` Second pass: ${sp.second_pass_runs} unsure rules re-checked, ${sp.disagreed_set_to_unknown} disagreed and were set to missing.` : "");
       if (d.saved_as) { $("status").textContent += ` Saved for replay as ${d.saved_as}.`; loadSaved(); }
       // only a run recorded on this server is worth downloading; a replay just re-streamed a file we already have
-      $("dlbox").style.display = d.saved_as && !d.replayed_from ? "" : "none";
+      // in the public demo only the passcode holder can download a run recorded on the server
+      $("dlbox").style.display = d.saved_as && !d.replayed_from && !(demoCfg.public_demo && !$("passcode").value) ? "" : "none";
       if (d.saved_as && !d.replayed_from) lastSaved = d.saved_as;
       if (d.replayed_from) $("status").textContent = `Replayed ${d.replayed_from}. ` + $("status").textContent;
       setTimeout(() => { trials.forEach(t => delete t.flash); schedule(); }, 2500);
@@ -1504,6 +1505,7 @@ const FRIENDLY = {
   live_disabled: ["Live runs are turned off on this demo.", "Watch a saved run instead: open \"Replay a saved run\"."],
   daily_cap: ["Today's budget for live runs is used up.", "Live runs open again tomorrow (UTC). Saved runs can still be watched."],
   busy: ["Another live run is in progress.", "Only one live run can run at a time. Try again in a few minutes, or watch a saved run."],
+  open_limit: ["You have used this hour's free live runs.", "Try again in an hour, or watch a saved run (free and unlimited)."],
   too_many_attempts: ["Too many wrong passcodes.", "Wait an hour before trying again. Saved runs can still be watched."],
   internal: ["Something went wrong on the server.", "Try again. If it keeps happening, the server log has the details."],
 };
@@ -1539,9 +1541,10 @@ function setScreenMode(m) {
   $("livebox").style.display = m === "live" ? "block" : "none";
 }
 $("seg-watch").onclick = () => setScreenMode("watch");
-// Cost before running: per-trial range from the recorded 50-trial example runs ($0.43-0.60).
+// Cost before running: per-trial range from the recorded 50-trial example runs ($0.43-0.60);
+// small runs cost more per trial (a recorded 10-trial run: $0.136), so their upper end is raised.
 function updateCostNote() {
-  const n = Math.max(1, +$("ntrials").value || 50), lo = n * 0.43 / 50, hi = n * 0.60 / 50;
+  const n = Math.max(1, +$("ntrials").value || 50), lo = n * 0.43 / 50, hi = n * (n < 25 ? 0.015 : 0.60 / 50);
   const f = x => x < 0.1 ? x.toFixed(2) : x.toFixed(2);
   $("costnote").textContent = `Estimated model cost for ${n} trial${n === 1 ? "" : "s"}: about $${f(lo)}-$${f(hi)} (from recorded runs; batched mode). Takes about 30-60 s.`;
 }
@@ -1572,11 +1575,26 @@ async function loadConfig() {
   if (!demoCfg.public_demo) { setScreenMode("live"); return; }
   // Public demo: visitors watch saved runs for free; live runs need the owner's passcode.
   setScreenMode("watch");
-  $("seg-live").textContent = "Run live (passcode)";
+  const open = demoCfg.open_trials || 0;
+  $("seg-live").textContent = open ? "Try it live (free)" : "Run live (passcode)";
   $("run").textContent = demoCfg.live_enabled ? "Run live" : "Live runs are turned off";
   if (!demoCfg.live_enabled) $("run").disabled = true;
   $("passbox").style.display = demoCfg.live_enabled ? "block" : "none";
   const notes = [`Uses the owner's Fireworks credits. Up to ${demoCfg.max_trials} trials, one live run at a time.`];
+  if (open) {
+    // free runs: small by default; the owner's passcode lifts the limit
+    $("passlabel").textContent = `Passcode (optional: up to ${demoCfg.max_trials} trials)`;
+    $("passcode").placeholder = "Not needed for free runs";
+    const fit = () => {
+      const max = $("passcode").value ? demoCfg.max_trials : open;
+      $("ntrials").max = max; $("ntrials").title = `Number of trials to fetch (up to ${max})`;
+      if (+$("ntrials").value > max) { $("ntrials").value = max; updateCostNote(); }
+    };
+    $("passcode").addEventListener("input", fit); $("ntrials").value = open; fit(); updateCostNote();
+    notes.splice(0, 1, `Free: up to ${open} trials per run, a few runs an hour, one run at a time; a daily budget is shared by all visitors.`,
+      "Edit the patient above and run. Use invented details only, never a real patient's information.");
+    $("seg-live").addEventListener("click", () => { $("patientbox").open = true; });
+  }
   if (!demoCfg.live_available_today) notes.push("Today's live-run budget is used up.");
   $("livenote").textContent = notes.join(" ");
 }

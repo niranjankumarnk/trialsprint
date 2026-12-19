@@ -22,6 +22,8 @@ def client(monkeypatch, tmp_path):
     monkeypatch.setattr(demo, "DEMO_MAX_TRIALS", 50)
     monkeypatch.setattr(demo, "DEMO_DAILY_CAP_USD", 5.0)
     monkeypatch.setattr(demo, "_failed", demo.defaultdict(demo.deque))
+    monkeypatch.setattr(demo, "DEMO_OPEN_TRIALS", 0)  # the open-run tests below turn it on
+    monkeypatch.setattr(demo, "_open_runs", demo.defaultdict(demo.deque))
     monkeypatch.setattr(llm, "DAILY_COST", llm.Counter())
     demo.release_run_slot()
     # One small committed-style demo run, gzipped.
@@ -143,3 +145,46 @@ def test_download_works_without_passcode_outside_demo_mode(client, monkeypatch, 
     own.mkdir()
     (own / "myrun.json").write_text(json.dumps({"meta": {"patient": "local"}}))
     assert client.get("/runs/download", params={"name": "myrun.json"}).status_code == 200
+
+
+def fake_no_trials(monkeypatch, seen):
+    async def fake_fetch(condition, n):
+        seen["n"] = n
+        return [], True  # no trials: no model calls
+    monkeypatch.setattr(main, "fetch_trials", fake_fetch)
+
+
+def test_open_runs_need_no_passcode_but_are_small(client, monkeypatch):
+    monkeypatch.setattr(demo, "DEMO_OPEN_TRIALS", 10)
+    seen = {}
+    fake_no_trials(monkeypatch, seen)
+    r = client.post("/run", json=run_body(50))
+    assert r.status_code == 200 and seen["n"] == 10
+    r = client.post("/run", json=run_body(50), headers={"X-Demo-Passcode": "correct horse"})
+    assert r.status_code == 200 and seen["n"] == 50  # the passcode still unlocks full runs
+    cfg = client.get("/config").json()
+    assert cfg["open_trials"] == 10 and cfg["live_enabled"] and not cfg["passcode_required"]
+
+
+def test_open_runs_still_reject_a_wrong_passcode(client, monkeypatch):
+    monkeypatch.setattr(demo, "DEMO_OPEN_TRIALS", 10)
+    r = client.post("/run", json=run_body(), headers={"X-Demo-Passcode": "wrong"})
+    assert r.status_code == 403 and r.json()["detail"]["code"] == "passcode"
+
+
+def test_open_runs_are_rate_limited_per_address(client, monkeypatch):
+    monkeypatch.setattr(demo, "DEMO_OPEN_TRIALS", 10)
+    fake_no_trials(monkeypatch, {})
+    for _ in range(demo.OPEN_RUNS_PER_HOUR):
+        assert client.post("/run", json=run_body()).status_code == 200
+    r = client.post("/run", json=run_body())
+    assert r.status_code == 429 and r.json()["detail"]["code"] == "open_limit"
+    # passcode holders are not counted against the open limit
+    assert client.post("/run", json=run_body(), headers={"X-Demo-Passcode": "correct horse"}).status_code == 200
+
+
+def test_open_runs_stop_at_the_daily_cap(client, monkeypatch):
+    monkeypatch.setattr(demo, "DEMO_OPEN_TRIALS", 10)
+    llm.DAILY_COST[time.strftime("%Y-%m-%d", time.gmtime())] = 5.01
+    r = client.post("/run", json=run_body())
+    assert r.status_code == 429 and r.json()["detail"]["code"] == "daily_cap"
