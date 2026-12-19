@@ -282,9 +282,11 @@ class RunRequest(BaseModel):
 
 @app.post("/run")
 async def run(req: RunRequest, request: Request):
-    demo.require_live(request, needs_run_slot=True)
+    full = demo.require_live(request, needs_run_slot=True)
     if demo.PUBLIC_DEMO:
-        req.max_trials = min(req.max_trials, demo.DEMO_MAX_TRIALS)
+        if not full:
+            demo.count_open_run(request)
+        req.max_trials = min(req.max_trials, demo.DEMO_MAX_TRIALS if full else demo.DEMO_OPEN_TRIALS)
         demo.take_run_slot()
     state = RunState(id=uuid.uuid4().hex[:12], patient=req.patient, condition=req.condition, example=req.example,
                      batch_size=1 if req.mode == "single" else (matcher.BATCH_SIZE if matcher.BATCH_SIZE > 1 else 10))
@@ -433,13 +435,15 @@ async def autopilot(req: AutopilotRequest, request: Request):
     unlock the most closest matches, the chart agent answers it from the hidden chart
     (grounded by a quote), and the screener re-checks only what the answer touches.
     Streams 'interview' events alongside the usual criterion/trial events."""
-    demo.require_live(request, needs_run_slot=True)
+    full = demo.require_live(request, needs_run_slot=True)
     state = get_run(req.run_id)
     chart = chart_for(state.example)
     if chart is None:
         raise HTTPException(400, {"code": "no_chart",
                                   "message": "Autopilot needs one of the three example patients (they have a chart)."})
     if demo.PUBLIC_DEMO:
+        if not full:
+            demo.count_open_run(request)
         demo.take_run_slot()
 
     def closest() -> int:
