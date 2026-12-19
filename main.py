@@ -34,6 +34,7 @@ from charts import chart_for
 from impact import plan, unlocks
 from questions import group_questions
 from scoring import rank, score_trial, tier_counts
+import fhir
 from trials import fetch_locations, fetch_trials, locate_city, patient_city, prefilter
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
@@ -555,6 +556,28 @@ async def locations(req: LocationsRequest):
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(502, {"code": "registry", "message": f"Could not load trial sites ({type(exc).__name__})."}) from exc
     return {"sites": sites, "patient": locate_city(patient_city(req.patient), sites)}
+
+
+MAX_FHIR_BYTES = 25_000_000  # a full Synthea record is about 14 MB
+
+
+@app.get("/fhir/example")
+async def fhir_example():
+    """The committed Synthea lung-cancer patient, converted to a summary. No model call."""
+    return fhir.example()
+
+
+@app.post("/fhir/convert")
+async def fhir_convert(request: Request):
+    """Convert an uploaded FHIR R4 Bundle (synthetic data only) to a summary.
+    Plain code, no model call; the upload is not stored."""
+    body = await request.body()
+    if len(body) > MAX_FHIR_BYTES:
+        raise HTTPException(413, {"code": "fhir", "message": "That file is larger than 25 MB."})
+    try:
+        return fhir.summarize(json.loads(body))
+    except (ValueError, fhir.FhirError) as exc:
+        raise HTTPException(422, {"code": "fhir", "message": str(exc) or "Not a FHIR R4 Bundle."}) from exc
 
 
 @app.get("/runs")
