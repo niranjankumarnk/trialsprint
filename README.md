@@ -6,8 +6,8 @@ A patient may be able to join dozens of trials. Each trial has 20 to 30 eligibil
 
 **Works for any condition; measured on non-small cell lung cancer.** Type any condition into the Settings box on the page (it defaults to `non-small cell lung cancer`); the rules engine itself is not cancer-specific. The examples, the evaluation set and the autopilot's charts are lung cancer.
 
-**Try it:** https://trialsprint.onrender.com
-- A recorded run plays by itself when the page opens (free, no model calls).
+**Try it:** https://trialsprint.onrender.com (front page: the problem, a three-rule "you be the screener" quiz, results) · **the screener itself:** https://trialsprint.onrender.com/app
+- In the screener, a recorded run plays by itself when the page opens (free, no model calls), followed by a short guided tour.
 - **Try it live (free)** screens your own invented patient against 10 recruiting trials, live, with no passcode.
 
 > **Screening aid only. Not medical advice.** Use invented patient data only, never a real patient's details.
@@ -55,7 +55,7 @@ Every trial then lands in one of three tiers:
 | Cost | $0.43-0.60 per 50-trial run; 12-15x below the same tokens on Claude Opus 5.5 (estimate, prices from the Fireworks Usage Savings API) |
 | Accuracy | 49/50 on a hand-labelled set of 50 rules (see Evaluation) |
 | Consistency | Example 1 run 3 times: same tier totals; 47/50 trials and 814/860 rules unchanged |
-| Tests | 87 |
+| Tests | 88 |
 | Accessibility | axe-core: 0 WCAG 2.1 AA violations across all page states |
 
 One recorded run: **50 trials, 829 rules, 32 seconds, $0.45**.
@@ -122,7 +122,7 @@ Quickstart:
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 cp .env.example .env                       # add FIREWORKS_API_KEY=...
 .venv/bin/uvicorn main:app --port 8000     # open http://localhost:8000
-.venv/bin/python -m pytest -q tests        # 87 tests (offline, plus a few live calls)
+.venv/bin/python -m pytest -q tests        # 88 tests (offline, plus a few live calls)
 ```
 
 ## Related work
@@ -402,6 +402,7 @@ on the Fireworks account. To re-record the example runs (about $1.50):
 |---|---|
 | `llm.py` | One shared async client for every model call (Fireworks, model `"auto"`). Records response `model`, latency, tokens and cost per call. Concurrency limit 40 (env `TRIALSPRINT_CONCURRENCY`); retries with backoff on 429, timeouts (25 s per call) and 5xx. |
 | `trials.py` | Registry fetch (with pagination), the age/sex pre-filter, and trial sites for the map. |
+| `static/landing.html` | Front page at `/`: the problem with cited numbers, a rule quiz built from real rules of the recorded run, how it works, measured results. The screener is `static/index.html` at `/app`. |
 | `fhir.py` | Reads a FHIR R4 Bundle (e.g. Synthea) into the patient summary; no model call. Endpoints: `GET /fhir/example`, `POST /fhir/convert`. |
 | `criteria.py` | Splits eligibility text into criteria (strict JSON, `reasoning_effort="none"`). |
 | `matcher.py` | Per-criterion verdicts, scale/unit guards, confidence and second pass. |

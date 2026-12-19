@@ -287,6 +287,7 @@
   #more { display:contents; }
   .morebtn { grid-column:1 / -1; all:unset; box-sizing:border-box; cursor:pointer; font-size:13px; font-weight:600; color:var(--accent); padding:8px 12px; border:1px dashed #bfdbfe; border-radius:10px; background:#f8fbff; }
   .morebtn:hover { background:var(--accent-soft); } .morebtn:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+  .homelink { color:inherit; text-decoration:none; } .homelink:hover { color:var(--accent); }
   .hright { display:flex; align-items:center; gap:10px; }
   .tourbtn { font:600 12.5px/1 inherit; padding:7px 12px; border-radius:99px; border:1px solid var(--accent); background:#fff; color:var(--accent); cursor:pointer; white-space:nowrap; }
   .tourbtn:hover { background:var(--accent-soft); } .tourbtn:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
@@ -338,11 +339,12 @@
   #cost-svg { width:100%; height:230px; display:block; }
   #cost-svg .grid { stroke:#eef1f5; } #cost-svg .ax { fill:var(--muted); font-size:11px; } #cost-svg .lbl { fill:var(--ink); font-size:12px; font-weight:700; }
   #cost-svg .lbl2 { fill:var(--muted); font-size:11px; }
-  .mapflex { display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:14px; margin-top:10px; }
-  #map { height:380px; border-radius:10px; border:1px solid var(--line); background:#eef2f6; z-index:0; }
+  .mapflex { display:grid; grid-template-columns:minmax(0,1fr) 320px; gap:14px; margin-top:10px; }
+  .dashempty { padding:36px 12px; text-align:center; color:var(--muted); }
+  #map { height:560px; border-radius:10px; border:1px solid var(--line); background:#eef2f6; z-index:0; }
   #mp-head { font-size:13px; color:#374151; margin:0 0 6px; min-height:18px; }
   #mp-head b { color:var(--ink); }
-  #mp-list { max-height:356px; overflow:auto; border:1px solid var(--line); border-radius:10px; }
+  #mp-list { max-height:520px; overflow:auto; border:1px solid var(--line); border-radius:10px; }
   .mrow { all:unset; box-sizing:border-box; display:grid; grid-template-columns:12px minmax(0,1fr) auto; gap:8px; align-items:center; width:100%; padding:7px 10px; border-bottom:1px solid #eef1f5; cursor:pointer; font-size:12.5px; }
   .mrow:last-child { border-bottom:0; } .mrow:hover, .mrow.on { background:#f3f6fb; }
   .mrow:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
@@ -500,7 +502,7 @@
   <div class="brand">
     <div class="logo" aria-hidden="true">TS</div>
     <div>
-      <h1>TrialSprint</h1>
+      <h1><a href="/" class="homelink" title="About TrialSprint">TrialSprint</a></h1>
       <p class="lead">Screens a patient against every recruiting clinical trial, rule by rule, in seconds. <b style="color:var(--ink)">It never guesses:</b> missing facts become questions.</p>
     </div>
   </div>
@@ -641,6 +643,7 @@ City: Boston, Massachusetts, USA.</textarea>
 
       <nav class="tabs" role="tablist" aria-label="Results">
         <button type="button" class="on" data-tab="dash" role="tab" aria-selected="true" aria-controls="tab-dash">Dashboard</button>
+        <button type="button" data-tab="map" role="tab" aria-selected="false" aria-controls="tab-map">Map</button>
         <button type="button" data-tab="trials" role="tab" aria-selected="false" aria-controls="tab-trials">Trials <span class="badge2" id="b-trials">0</span></button>
         <button type="button" data-tab="questions" role="tab" aria-selected="false" aria-controls="tab-questions">Questions &amp; autopilot <span class="badge2" id="b-questions">–</span></button>
         <button type="button" data-tab="agents" role="tab" aria-selected="false" aria-controls="tab-agents">Agents &amp; Nexus <span class="badge2" id="b-agents">0</span></button>
@@ -649,7 +652,7 @@ City: Boston, Massachusetts, USA.</textarea>
       <div class="tabpane" id="tab-dash" role="tabpanel" aria-label="Dashboard">
         <div id="dash-empty">The dashboard fills in live as a run streams. Pick an example patient on the left, then watch a saved run (free) or run live.</div>
         <div id="dash" hidden>
-          <button type="button" id="more-btn" class="morebtn" aria-expanded="false" aria-controls="more">More charts: where the trials recruit, what rules them out <span aria-hidden="true">▾</span></button>
+          <button type="button" id="more-btn" class="morebtn" aria-expanded="false" aria-controls="more">More charts: what rules the trials out <span aria-hidden="true">▾</span></button>
           <section class="dcard wide" aria-labelledby="wi-h">
             <div class="dtop"><div><h2 id="wi-h">What if the tier rule were different?</h2>
               <div class="sub">Each dot is a trial nothing rules out. Drag the green box or use the sliders; click a dot for its rules.</div></div></div>
@@ -672,18 +675,6 @@ City: Boston, Massachusetts, USA.</textarea>
             </div>
           </section>
           <div id="more" hidden>
-          <section class="dcard wide" id="mp-card" aria-labelledby="mp-h">
-            <div class="dtop"><div><h2 id="mp-h">Where these trials recruit</h2>
-              <div class="sub" id="mp-sub">The nearest recruiting site of each trial, measured city to city from the patient's home. Click a pin or a row.</div></div>
-              <div class="seg mini" role="group" aria-label="Show on the map">
-                <button type="button" id="mp-possible" class="on" aria-pressed="true">Still possible</button>
-                <button type="button" id="mp-all" aria-pressed="false">All trials</button>
-              </div></div>
-            <div class="mapflex">
-              <div id="map" role="region" aria-label="Map of trial sites; the list beside it has the same trials"></div>
-              <div><div id="mp-head"></div><div id="mp-list" role="list"></div></div>
-            </div>
-          </section>
           <section class="dcard" aria-labelledby="bl-h">
             <div class="dtop"><div><h2 id="bl-h">What decides the trials</h2>
               <div class="sub" id="bl-sub">Trials ruled out, by the kind of rule. Click a bar to list them.</div></div>
@@ -702,6 +693,22 @@ City: Boston, Massachusetts, USA.</textarea>
           </section>
         </div>
         <div id="dtip" hidden></div>
+      </div>
+
+      <div class="tabpane" id="tab-map" role="tabpanel" aria-label="Map" hidden>
+        <div id="map-empty" class="dashempty">The map fills in after a run: each trial at its nearest recruiting site, with the distance from the patient's city.</div>
+          <section class="dcard" id="mp-card" hidden aria-labelledby="mp-h">
+            <div class="dtop"><div><h2 id="mp-h">Where these trials recruit</h2>
+              <div class="sub" id="mp-sub">The nearest recruiting site of each trial, measured city to city from the patient's home. Click a pin or a row.</div></div>
+              <div class="seg mini" role="group" aria-label="Show on the map">
+                <button type="button" id="mp-possible" class="on" aria-pressed="true">Still possible</button>
+                <button type="button" id="mp-all" aria-pressed="false">All trials</button>
+              </div></div>
+            <div class="mapflex">
+              <div id="map" role="region" aria-label="Map of trial sites; the list beside it has the same trials"></div>
+              <div><div id="mp-head"></div><div id="mp-list" role="list"></div></div>
+            </div>
+          </section>
       </div>
 
       <div class="tabpane" id="tab-trials" role="tabpanel" aria-label="Trials" hidden>
@@ -831,7 +838,7 @@ const NO_MOTION = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // Dashboard state (the dashboard code is in its own script at the end of the page).
 const DASH = { u: 4, p: 40, mode: "fail", cat: null, fetched: null, pending: false, dots: new Map() };
 function scheduleDash() {  // redraw at most ~6 times a second, and only while the tab is open
-  if (DASH.pending || ($("tab-dash").hidden && $("tab-agents").hidden) || typeof renderDash !== "function") return;
+  if (DASH.pending || ($("tab-dash").hidden && $("tab-agents").hidden && $("tab-map").hidden) || typeof renderDash !== "function") return;
   DASH.pending = true;
   setTimeout(() => { DASH.pending = false; renderDash(); }, 160);
 }
@@ -937,10 +944,10 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && $("drawer"
 // ---------------------------------------------------------------- tabs, filters, tiers, progress
 function showTab(name) {
   document.querySelectorAll(".tabs button").forEach(b => { b.classList.toggle("on", b.dataset.tab === name); b.setAttribute("aria-selected", String(b.dataset.tab === name)); });
-  ["dash", "trials", "questions", "agents"].forEach(n => $(`tab-${n}`).hidden = n !== name);
+  ["dash", "map", "trials", "questions", "agents"].forEach(n => $(`tab-${n}`).hidden = n !== name);
   if (name === "trials" && typeof V3 !== "undefined" && V3.active && V3.ready) { resize3d(); sync3d(); }  // resume 3D
-  if ((name === "dash" || name === "agents") && typeof renderDash === "function") renderDash();
-  if (name === "dash" && typeof LOC !== "undefined" && LOC.map) LOC.map.invalidateSize();  // the map was sized while hidden
+  if ((name === "dash" || name === "agents" || name === "map") && typeof renderDash === "function") renderDash();
+  if (name === "map" && typeof LOC !== "undefined" && LOC.map) { LOC.map.invalidateSize(); LOC.fitKey = null; LOC.sig = null; scheduleDash(); }  // sized while hidden
 }
 document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
 function setFilter(f) {
@@ -1796,7 +1803,7 @@ const TOUR = { i: 0, on: false, pending: false, stops: [
   { sel: "#wi-svg", title: "Your turn: drag the green box",
     text: "The box is the rule for \u201cclosest match\u201d. Drag its corner up or left to loosen it, and watch trials turn green. The official tiers never change: this is a what-if." },
   { sel: "#mp-card", title: "The best match is 3,145 miles away",
-    text: "The map shows the nearest recruiting site of each trial, from ClinicalTrials.gov. The only closest match recruits in Newcastle, England. The nearest still-possible trial is in Boston, in the patient's own city. Distance is part of the answer.", before: () => setMore(true) },
+    text: "The map shows the nearest recruiting site of each trial, from ClinicalTrials.gov. The only closest match recruits in Newcastle, England. The nearest still-possible trial is in Boston, in the patient's own city. Distance is part of the answer.", before: () => showTab("map") },
   { sel: "#replaybox", title: "Try it with your own patient",
     text: "Switch to \u201cTry it live (free)\u201d, edit the invented patient on the left, and screen up to 10 trials live with Fireworks models. No passcode needed.", before: () => showTab("dash") },
 ] };
@@ -2223,10 +2230,14 @@ function renderDash() {
     $("techdash").hidden = !trials.length;
     if (trials.length) { renderCost(); renderModels(); }
   }
+  if (!$("tab-map").hidden) {
+    $("map-empty").hidden = trials.length > 0; $("mp-card").hidden = !trials.length;
+    if (trials.length) renderMap();
+  }
   if ($("tab-dash").hidden) return;
   $("dash-empty").hidden = trials.length > 0; $("dash").hidden = !trials.length;
   if (!trials.length) { DASH.dots.clear(); $("wi-svg").innerHTML = ""; $("bl-chart").innerHTML = ""; $("bl-list").innerHTML = ""; return; }
-  renderWhatIf(); renderMap(); renderBlockers(); renderFunnel();
+  renderWhatIf(); renderBlockers(); renderFunnel();
 }
 addEventListener("resize", () => scheduleDash());
 

@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TrialSprint: every trial, checked rule by rule</title>
+<meta name="description" content="TrialSprint checks a patient against every recruiting clinical trial for their condition, rule by rule, in seconds, and never guesses.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,500;0,8..60,600;1,8..60,500&display=swap">
+<style>
+  :root {
+    --paper:#f6f7f9; --card:#fff; --ink:#14213d; --muted:#5a6678; --line:#e2e6ec; --line2:#cfd5de;
+    --accent:#2747a8; --accent-soft:#eef2fb;
+    --pass:#15803d; --pass-soft:#ecfdf3; --fail:#b91c1c; --fail-soft:#fef2f2; --miss:#475569; --miss-soft:#f1f5f9;
+    --serif:"Source Serif 4","Iowan Old Style",Georgia,serif;
+    --sans:"IBM Plex Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+    --wrap:1160px;
+  }
+  * { box-sizing:border-box; }
+  html { scroll-behavior:smooth; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior:auto; } }
+  body { margin:0; font:16px/1.6 var(--sans); color:var(--ink); background:var(--paper); -webkit-font-smoothing:antialiased; }
+  a { color:var(--accent); }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:3px; border-radius:6px; }
+  .wrap { max-width:var(--wrap); margin:0 auto; padding:0 28px; }
+  h1, h2, h3 { font-family:var(--serif); font-weight:600; color:var(--ink); margin:0; }
+  .btn { display:inline-flex; align-items:center; gap:8px; font:600 15px/1 var(--sans); padding:14px 20px; border-radius:10px; text-decoration:none; border:1px solid var(--ink); background:var(--ink); color:#fff; cursor:pointer; }
+  .btn:hover { background:#1d2d52; }
+  .btn.quiet { background:transparent; color:var(--ink); border-color:var(--line2); }
+  .btn.quiet:hover { border-color:var(--ink); background:#fff; }
+
+  /* top bar */
+  .bar { position:sticky; top:0; z-index:20; background:rgba(246,247,249,.88); backdrop-filter:saturate(1.4) blur(8px); -webkit-backdrop-filter:saturate(1.4) blur(8px); border-bottom:1px solid transparent; transition:border-color .2s; }
+  .bar.scrolled { border-bottom-color:var(--line); }
+  .bar .wrap { display:flex; align-items:center; justify-content:space-between; height:64px; gap:20px; }
+  .mark { display:flex; align-items:center; gap:10px; font:600 20px/1 var(--serif); color:var(--ink); text-decoration:none; }
+  .mark i { font-style:normal; width:32px; height:32px; border-radius:8px; background:var(--ink); color:#fff; display:grid; place-items:center; font-size:14px; }
+  .bar nav { display:flex; align-items:center; gap:24px; font-size:14.5px; }
+  .bar nav a { color:var(--muted); text-decoration:none; } .bar nav a:hover { color:var(--ink); }
+  .bar nav .btn { padding:10px 14px; font-size:14px; color:#fff; }
+
+  /* hero */
+  .hero { padding:72px 0 64px; }
+  .hero .wrap { display:grid; grid-template-columns:minmax(0,1.12fr) minmax(0,1fr); gap:56px; align-items:center; }
+  .hero h1 { font-size:clamp(38px, 4.4vw, 56px); line-height:1.06; letter-spacing:-1.2px; text-wrap:balance; }
+  .hero h1 span { display:block; color:var(--muted); }
+  .hero p.lede { font-size:19px; line-height:1.55; color:#34405a; margin:22px 0 30px; max-width:34em; }
+  .hero .ctas { display:flex; gap:12px; flex-wrap:wrap; }
+  .hero .note { font-size:13.5px; color:var(--muted); margin-top:16px; }
+
+  /* the rule card: the one bold thing */
+  .rulecard { background:var(--card); border:1px solid var(--line); border-radius:18px; box-shadow:0 1px 0 rgba(20,33,61,.04), 0 30px 60px -36px rgba(20,33,61,.35); overflow:hidden; }
+  .rulecard .rc-top { display:flex; justify-content:space-between; align-items:center; padding:14px 20px; border-bottom:1px solid var(--line); font-size:13px; color:var(--muted); }
+  .rulecard .rc-top b { color:var(--ink); font-weight:600; }
+  .rc-body { padding:24px 24px 20px; min-height:318px; position:relative; }
+  .rc-meta { font-size:13px; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .rc-meta b { color:var(--ink); font-weight:600; }
+  .rc-rule { font:500 23px/1.35 var(--serif); margin:10px 0 18px; letter-spacing:-.2px; min-height:2.7em; }
+  .stamp { display:inline-flex; align-items:center; gap:8px; font:700 13px/1 var(--sans); letter-spacing:.2px; padding:9px 13px; border-radius:8px; border:2px solid currentColor; transform:rotate(-3deg) scale(1); opacity:0; }
+  .stamp.pass { color:var(--pass); background:var(--pass-soft); } .stamp.fail { color:var(--fail); background:var(--fail-soft); } .stamp.unknown { color:var(--miss); background:var(--miss-soft); }
+  .stamp.on { opacity:1; animation:stamp .34s cubic-bezier(.2,.8,.3,1.2); }
+  @keyframes stamp { from { opacity:0; transform:rotate(-3deg) scale(1.45); } }
+  .rc-why { margin-top:16px; font-size:14.5px; line-height:1.55; color:#34405a; opacity:0; transition:opacity .35s ease .15s; }
+  .rc-why.on { opacity:1; }
+  .rc-why .ask { display:block; margin-top:8px; color:var(--ink); font-weight:600; }
+  .rc-why .two { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:8px; }
+  .rc-why .two div { border:1px solid var(--line); border-radius:10px; padding:8px 10px; font-size:13px; }
+  .rc-why .two b { display:block; font-size:12px; color:var(--ink); }
+  .rc-foot { display:flex; align-items:center; justify-content:space-between; padding:12px 20px; border-top:1px solid var(--line); background:#fbfcfd; }
+  .dots { display:flex; gap:6px; }
+  .dots button { all:unset; width:8px; height:8px; border-radius:50%; background:var(--line2); cursor:pointer; }
+  .dots button.on { background:var(--ink); width:22px; border-radius:99px; transition:width .25s; }
+  .dots button:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+  .rc-ctrl { display:flex; gap:6px; }
+  .rc-ctrl button { all:unset; cursor:pointer; font-size:13px; color:var(--muted); padding:4px 8px; border-radius:6px; }
+  .rc-ctrl button:hover { color:var(--ink); background:#eef0f4; }
+  .rc-ctrl button:focus-visible { outline:2px solid var(--accent); }
+
+  /* sections */
+  section.block { padding:88px 0; border-top:1px solid var(--line); }
+  section.block.white { background:#fff; }
+  .sechead { display:grid; grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr); gap:56px; align-items:start; }
+  .sechead h2 { font-size:clamp(30px, 3.4vw, 42px); line-height:1.12; letter-spacing:-.8px; }
+  .sechead p { font-size:18px; color:#34405a; margin:0; max-width:36em; }
+
+  /* problem */
+  .facts { margin-top:48px; display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:0; border-top:1px solid var(--line); }
+  .fact { padding:28px 28px 8px 0; }
+  .fact + .fact { padding-left:28px; border-left:1px solid var(--line); }
+  .fact p { font:500 21px/1.45 var(--serif); margin:0 0 14px; }
+  .fact p strong { font-weight:600; }
+  .fact cite { font-style:normal; font-size:13px; color:var(--muted); }
+  .fact cite a { color:var(--muted); }
+  .ours { margin-top:28px; font-size:15.5px; color:#34405a; border-left:3px solid var(--ink); padding:4px 0 4px 16px; max-width:52em; }
+
+  /* quiz */
+  .quiz { margin-top:44px; display:grid; grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr); gap:24px; }
+  .patient { background:#fff; border:1px solid var(--line); border-radius:16px; padding:22px 24px; font-size:14.5px; line-height:1.6; }
+  .patient h3 { font-size:18px; margin-bottom:8px; }
+  .patient dl { margin:0; display:grid; grid-template-columns:auto 1fr; gap:6px 14px; }
+  .patient dt { color:var(--muted); } .patient dd { margin:0; }
+  .patient .src { margin-top:14px; font-size:12.5px; color:var(--muted); }
+  .q { background:#fff; border:1px solid var(--line); border-radius:16px; padding:24px 26px; display:flex; flex-direction:column; }
+  .q .qpos { font-size:13px; color:var(--muted); display:flex; justify-content:space-between; }
+  .q .qrule { font:500 24px/1.35 var(--serif); margin:12px 0 6px; letter-spacing:-.2px; }
+  .q .qtype { font-size:13px; color:var(--muted); margin-bottom:20px; }
+  .choices { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+  .choices button { font:600 15px/1.2 var(--sans); padding:16px 10px; border-radius:12px; border:1.5px solid var(--line2); background:#fff; color:var(--ink); cursor:pointer; transition:border-color .15s, background .15s; }
+  .choices button:hover:not(:disabled) { border-color:var(--ink); }
+  .choices button:disabled { cursor:default; }
+  .choices button.pick { border-color:var(--ink); background:#f4f6fa; }
+  .choices button.right { border-color:var(--pass); }
+  .reveal { margin-top:18px; border-top:1px solid var(--line); padding-top:16px; font-size:15px; line-height:1.55; display:none; }
+  .reveal.on { display:block; animation:fade .3s ease; }
+  @keyframes fade { from { opacity:0; transform:translateY(4px); } }
+  .reveal .verdict { font-weight:600; }
+  .reveal .two { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:10px 0; }
+  .reveal .two div { border:1px solid var(--line); border-radius:10px; padding:9px 11px; font-size:13.5px; color:#34405a; }
+  .reveal .two b { display:block; color:var(--ink); font-size:12.5px; }
+  .reveal .ask { display:block; margin-top:8px; font-weight:600; }
+  .qnext { margin-top:18px; align-self:flex-start; }
+  .score { font:500 22px/1.4 var(--serif); }
+
+  /* how it works */
+  .steps { margin-top:48px; display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:22px; counter-reset:step; }
+  .step { position:relative; padding-top:22px; border-top:2px solid var(--line); transition:border-color .5s ease; }
+  .step.on { border-top-color:var(--ink); }
+  .step .n { font:600 15px/1 var(--serif); color:var(--muted); transition:color .5s; }
+  .step.on .n { color:var(--ink); }
+  .step h3 { font-size:21px; margin:10px 0 8px; letter-spacing:-.2px; }
+  .step p { margin:0; font-size:15px; color:#34405a; }
+  .step code { font-size:13px; background:#eef0f4; padding:1px 5px; border-radius:4px; }
+
+  /* results table */
+  table.results { width:100%; margin-top:44px; border-collapse:collapse; font-size:15.5px; }
+  .results th { text-align:left; font:600 13px/1.4 var(--sans); color:var(--muted); padding:0 16px 10px 0; border-bottom:1.5px solid var(--ink); }
+  .results td { padding:15px 16px 15px 0; border-bottom:1px solid var(--line); vertical-align:top; }
+  .results td.v { font:600 22px/1.2 var(--serif); white-space:nowrap; font-variant-numeric:lining-nums tabular-nums; }
+  .tag { display:inline-block; font-size:12px; font-weight:600; padding:2px 8px; border-radius:99px; }
+  .tag.m { background:var(--pass-soft); color:var(--pass); } .tag.e { background:#fff7e6; color:#92400e; }
+  .results td.how { color:var(--muted); font-size:14px; }
+
+  /* more */
+  .more { margin-top:44px; display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:22px; }
+  .more article { background:#fff; border:1px solid var(--line); border-radius:16px; padding:22px 24px; }
+  .more h3 { font-size:20px; margin-bottom:8px; }
+  .more p { margin:0; font-size:15px; color:#34405a; }
+
+  /* closing */
+  .closing { padding:96px 0; text-align:center; border-top:1px solid var(--line); }
+  .closing h2 { font-size:clamp(30px, 3.6vw, 46px); letter-spacing:-.8px; line-height:1.1; }
+  .closing p { color:#34405a; font-size:18px; margin:16px auto 30px; max-width:34em; }
+  .closing .ctas { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; }
+  footer { border-top:1px solid var(--line); padding:28px 0 40px; font-size:13.5px; color:var(--muted); }
+  footer .wrap { display:flex; justify-content:space-between; gap:20px; flex-wrap:wrap; }
+  footer a { color:var(--muted); }
+
+  @media (max-width: 960px) {
+    .hero .wrap, .sechead, .quiz { grid-template-columns:1fr; gap:32px; }
+    .facts, .more { grid-template-columns:1fr; }
+    .fact + .fact { padding-left:0; border-left:0; border-top:1px solid var(--line); }
+    .steps { grid-template-columns:1fr 1fr; }
+    .bar nav a:not(.btn) { display:none; }
+    .hero { padding:40px 0 48px; }
+    section.block { padding:64px 0; }
+    .results td.how { display:none; }
+  }
+  @media (max-width: 560px) { .steps { grid-template-columns:1fr; } .choices { grid-template-columns:1fr; } .rc-why .two, .reveal .two { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+
+<header class="bar" id="bar">
+  <div class="wrap">
+    <a class="mark" href="#top" aria-label="TrialSprint, top of page"><i aria-hidden="true">TS</i>TrialSprint</a>
+    <nav aria-label="Page">
+      <a href="#problem">Why</a>
+      <a href="#try">Try a rule</a>
+      <a href="#how">How it works</a>
+      <a href="#results">Results</a>
+      <a href="https://github.com/niranjankumarnk/trialsprint">GitHub</a>
+      <a class="btn" href="/app">Open the screener</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <div class="wrap">
+      <div>
+        <h1>Every recruiting trial, checked rule by rule. <span>Nothing guessed.</span></h1>
+        <p class="lede">TrialSprint reads a patient's record against every recruiting clinical trial for their condition and sorts each eligibility rule into meets, rules out or missing. When the record doesn't say, it asks instead of guessing.</p>
+        <div class="ctas">
+          <a class="btn" href="/app">Open the screener</a>
+          <a class="btn quiet" href="#try">Try a rule yourself</a>
+        </div>
+        <p class="note">Free to use. A recorded run plays when the screener opens; live runs on 10 trials need no passcode. Screening aid only, not medical advice.</p>
+      </div>
+
+      <div class="rulecard" aria-roledescription="carousel" aria-label="Real rules from a recorded run">
+        <div class="rc-top"><span><b>Recorded run</b>, invented patient: 62, stage IV lung cancer</span><span id="rc-count"></span></div>
+        <div class="rc-body" aria-live="polite">
+          <div class="rc-meta" id="rc-meta"></div>
+          <div class="rc-rule" id="rc-rule"></div>
+          <span class="stamp" id="rc-stamp"></span>
+          <div class="rc-why" id="rc-why"></div>
+        </div>
+        <div class="rc-foot">
+          <div class="dots" id="rc-dots" role="group" aria-label="Choose a rule"></div>
+          <div class="rc-ctrl"><button type="button" id="rc-pause">Pause</button><button type="button" id="rc-next">Next rule</button></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block white" id="problem">
+    <div class="wrap">
+      <div class="sechead">
+        <h2>Why finding a trial is slow</h2>
+        <p>A patient may qualify for dozens of recruiting trials. Each one lists 20 to 30 eligibility rules: labs, past treatments, biomarkers, stage. Today a research coordinator reads them by hand, one trial at a time, so most patients are checked against only a handful.</p>
+      </div>
+      <div class="facts">
+        <div class="fact">
+          <p>Eligibility text more than doubled from 2008 to 2018, from a median of <strong>214 to 417 words</strong>. Trials with the longest criteria failed to recruit <strong>29.4%</strong> of the time, against 11.8% for the shortest.</p>
+          <cite><a href="https://consensus.app/papers/details/w:18a7f626-a9ef-4a91-b391-a846eae5d1df/?utm_source=claude_code">Peterson et al., Journal of Clinical Oncology, 2021</a></cite>
+        </div>
+        <div class="fact">
+          <p>Checking whether one patient meets a trial's criteria by hand can take <strong>up to an hour</strong> per patient.</p>
+          <cite><a href="https://consensus.app/papers/details/w:5d282691-9e81-4e01-836a-7782e2d66269/?utm_source=claude_code">Wornow et al., NEJM AI, 2024</a></cite>
+        </div>
+        <div class="fact">
+          <p>In 2022, <strong>70% of US counties</strong> had no active cancer treatment trial, so distance to a site matters as much as eligibility.</p>
+          <cite><a href="https://consensus.app/papers/details/w:c6927e71-f920-40ac-a3e2-6f4fba0cb8d7/?utm_source=claude_code">Kirkwood et al., JCO Oncology Practice, 2024</a></cite>
+        </div>
+      </div>
+      <p class="ours">Our own stopwatch test: screening one trial by hand took the builder, who is not a clinician, 5 to 10 minutes. TrialSprint checked 50 trials and 829 rules in 32 seconds.</p>
+    </div>
+  </section>
+
+  <section class="block" id="try">
+    <div class="wrap">
+      <div class="sechead">
+        <h2>You be the screener</h2>
+        <p>Three real rules from the recorded run, for the patient on the left. Pick an answer, then see what TrialSprint decided and why.</p>
+      </div>
+      <div class="quiz">
+        <aside class="patient" aria-label="The patient">
+          <h3>The patient</h3>
+          <dl>
+            <dt>Age, sex</dt><dd>62, female</dd>
+            <dt>Diagnosis</dt><dd>Non-small cell lung cancer, adenocarcinoma, stage IV (bone and other lung)</dd>
+            <dt>Biomarkers</dt><dd>KRAS G12C positive; EGFR, ALK, ROS1 negative; PD-L1 60%</dd>
+            <dt>Treated with</dt><dd>Carboplatin, pemetrexed and pembrolizumab, then maintenance; progressed October 2026</dd>
+            <dt>Labs</dt><dd>ANC 2.4, hemoglobin 11.3, platelets 215, creatinine 0.9 (CrCl ~72), bilirubin 0.6, AST 28, ALT 31</dd>
+            <dt>ECOG</dt><dd>1</dd>
+          </dl>
+          <p class="src">An invented patient (Example 1 in the screener), not a real person.</p>
+        </aside>
+        <div class="q" id="quiz">
+          <div class="qpos"><span id="q-pos"></span><span id="q-trial"></span></div>
+          <div class="qrule" id="q-rule"></div>
+          <div class="qtype" id="q-type"></div>
+          <div class="choices" role="group" aria-label="Your answer">
+            <button type="button" data-v="pass">Meets</button>
+            <button type="button" data-v="fail">Rules out</button>
+            <button type="button" data-v="unknown">Missing information</button>
+          </div>
+          <div class="reveal" id="q-reveal" aria-live="polite"></div>
+          <button type="button" class="btn quiet qnext" id="q-next" hidden>Next rule</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block white" id="how">
+    <div class="wrap">
+      <div class="sechead">
+        <h2>How it works</h2>
+        <p>Four steps, from the trial registry to the questions worth asking. Code handles what code can; the model reads only the rules that need reading.</p>
+      </div>
+      <div class="steps">
+        <div class="step"><span class="n">1</span><h3>Gather the trials</h3><p>Fetches every recruiting trial for the condition from ClinicalTrials.gov and drops the ones the patient's age or sex already rules out, before any model runs.</p></div>
+        <div class="step"><span class="n">2</span><h3>Check every rule</h3><p>Splits each trial's eligibility text into single rules and checks each against the patient with Fireworks models, routed by <code>model="auto"</code>.</p></div>
+        <div class="step"><span class="n">3</span><h3>Refuse to guess</h3><p>An unsure answer gets a second, slower check. If the two checks disagree, the rule stays missing, and the page shows both checks side by side.</p></div>
+        <div class="step"><span class="n">4</span><h3>Ask what matters</h3><p>Missing facts become questions, ranked by how many trials an answer could open. An agent may answer from the chart, but only by quoting it.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="results">
+    <div class="wrap">
+      <div class="sechead">
+        <h2>What we measured</h2>
+        <p>Every number is labelled: measured on a real run, or an estimate. Patients are invented; the trials and their rules are real.</p>
+      </div>
+      <table class="results">
+        <thead><tr><th scope="col">What</th><th scope="col">Result</th><th scope="col">Kind</th><th scope="col">How we know</th></tr></thead>
+        <tbody>
+          <tr><td>Trials and rules checked in one run</td><td class="v">50 · 829</td><td><span class="tag m">Measured</span></td><td class="how">Recorded run for Example 1</td></tr>
+          <tr><td>Time for that run</td><td class="v">32 s</td><td><span class="tag m">Measured</span></td><td class="how">Wall clock, first result after about 1 s</td></tr>
+          <tr><td>Model cost per patient</td><td class="v">$0.45</td><td><span class="tag m">Measured</span></td><td class="how">Fireworks usage cost, summed per call</td></tr>
+          <tr><td>Against the same tokens on Claude Opus 5.5</td><td class="v">~12× less</td><td><span class="tag e">Estimate</span></td><td class="how">List prices from the Fireworks Usage Savings API</td></tr>
+          <tr><td>Agreement with hand labels</td><td class="v">49 / 50</td><td><span class="tag m">Measured</span></td><td class="how">50 rules, one invented patient, labelled by non-clinicians</td></tr>
+          <tr><td>Screening one trial by hand</td><td class="v">5–10 min</td><td><span class="tag m">Measured</span></td><td class="how">The builder, not a clinician, with a stopwatch</td></tr>
+          <tr><td>An experienced coordinator, by hand</td><td class="v">3–5 min</td><td><span class="tag e">Estimate</span></td><td class="how">Builder's estimate, not timed</td></tr>
+          <tr><td>Automated tests</td><td class="v">87</td><td><span class="tag m">Measured</span></td><td class="how">All passing; offline plus a few live calls</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="block white">
+    <div class="wrap">
+      <div class="sechead">
+        <h2>Built for how care actually works</h2>
+        <p>Reading the rules is only part of the job. The screener also reads records, measures distance and shows what every call cost.</p>
+      </div>
+      <div class="more">
+        <article><h3>Reads EHR records</h3><p>Loads a patient from a FHIR R4 record, the standard EHR export format, and turns it into a summary with plain code. The demo uses a synthetic Synthea patient; a live hospital connection through SMART on FHIR is the next step.</p></article>
+        <article><h3>Shows how far each trial is</h3><p>Maps the nearest recruiting site of every trial from the patient's city. For the example patient, the only closest match recruits in Newcastle, England, 3,145 miles away.</p></article>
+        <article><h3>Built with Fireworks Nexus</h3><p>Written with a coding agent routed through Nexus Auto. At runtime every call goes through Fireworks with <code>model="auto"</code>, and the page shows which model answered, how long it took and what it cost.</p></article>
+      </div>
+    </div>
+  </section>
+
+  <section class="closing">
+    <div class="wrap">
+      <h2>See it screen 50 trials in 32 seconds</h2>
+      <p>The screener opens with a recorded run and a short guided tour. Then try your own invented patient, or one read from a FHIR record.</p>
+      <div class="ctas"><a class="btn" href="/app">Open the screener</a><a class="btn quiet" href="https://github.com/niranjankumarnk/trialsprint">Read the code</a></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Screening aid only. Not medical advice. Patients shown are invented or synthetic.</span>
+    <span><a href="/app">Screener</a> · <a href="https://github.com/niranjankumarnk/trialsprint">GitHub</a> · MIT license</span>
+  </div>
+</footer>
+
+<script>
+// Real rules from the recorded Example 1 run (demo_runs/example1_50trials.json.gz).
+const RULES = [{"nct": "NCT07218601", "type": "inclusion", "rule": "ECOG Performance Status of ≤2", "v": "pass", "reason": "The patient's ECOG performance status is 1, which is ≤2.", "q": ""}, {"nct": "NCT04680377", "type": "exclusion", "rule": "Participants who have received prior immunotherapy", "v": "fail", "reason": "The summary states the patient received pembrolizumab, which is immunotherapy.", "q": ""}, {"nct": "NCT07195084", "type": "exclusion", "rule": "A history of chest radiotherapy in the past", "v": "unknown", "reason": "The summary does not mention any history of chest radiotherapy.", "q": "Has the patient ever received radiotherapy to the chest?"}, {"nct": "NCT07218601", "type": "inclusion", "rule": "Untreated clinical stage I NSCLC amenable to upfront surgery", "v": "fail", "reason": "The patient has stage IV NSCLC and has already received systemic treatment, not untreated stage I disease.", "q": ""}, {"nct": "NCT04977453", "type": "exclusion", "rule": "Previous immunotherapies related to mode of action of GI-101.", "v": "unknown", "reason": "The two checks disagreed (unknown vs fail), so this needs confirmation. First: The summary documents prior pembrolizumab, but it does not state whether pembrolizumab or any prior immunotherapy is considered related to the mode of action of GI-101. Second: The patient received prior pembrolizumab (an immunotherapy), which would fall under an exclusion for previous immunotherapies if GI-101's mode of action is immunotherapy-related, though the summary does not specify GI-101's mechanism.", "q": "Has the patient received any prior immunotherapy considered related to GI-101's mechanism, or is prior pembrolizumab considered related?", "first": ["unknown", "The summary documents prior pembrolizumab, but it does not state whether pembrolizumab or any prior immunotherapy is considered related to the mode of action of GI-101."], "second": ["fail", "The patient received prior pembrolizumab (an immunotherapy), which would fall under an exclusion for previous immunotherapies if GI-101's mode of action is immunotherapy-related, though the summary does not specify GI-101's mechanism."]}, {"nct": "NCT07748325", "type": "exclusion", "rule": "An active autoimmune disease or another immune-mediated disease requiring systemic treatment.", "v": "unknown", "reason": "The summary does not mention any active autoimmune or immune-mediated disease.", "q": "Does the patient have an active autoimmune or immune-mediated disease that needs systemic treatment?"}, {"nct": "NCT07122687", "type": "exclusion", "rule": "Participants with known or suspected brain metastases or other distant metastases", "v": "fail", "reason": "The summary states metastases to bone and contralateral lung, which are other distant metastases, even though brain MRI shows no brain metastases.", "q": ""}, {"nct": "NCT06195189", "type": "exclusion", "rule": "With known resistant mutations that have approved target therapy", "v": "unknown", "reason": "The two checks disagreed (unknown vs fail), so this needs confirmation. First: Patient is KRAS G12C positive (an approved targeted therapy exists), but the criterion's term 'resistant mutations' is ambiguous and requires clinical interpretation. Second: The patient is KRAS G12C positive, a mutation with approved targeted therapies (e.g., sotorasib, adagrasib), while EGFR, ALK, and ROS1 are negative.", "q": "Does the patient have any mutations considered 'resistant mutations' with an approved targeted therapy per the study's definition (e.g., does KRAS G12C count)?", "first": ["unknown", "Patient is KRAS G12C positive (an approved targeted therapy exists), but the criterion's term 'resistant mutations' is ambiguous and requires clinical interpretation."], "second": ["fail", "The patient is KRAS G12C positive, a mutation with approved targeted therapies (e.g., sotorasib, adagrasib), while EGFR, ALK, and ROS1 are negative."]}, {"nct": "NCT05967689", "type": "inclusion", "rule": "Has adequate organ function.", "v": "unknown", "reason": "The two checks disagreed (pass vs unknown), so this needs confirmation. First: Key labs show ANC 2.4, hemoglobin 11.3, platelets 215, CrCl ~72, bilirubin 0.6, and normal AST/ALT, which are generally adequate, though protocol thresholds are not specified. Second: The summary lists key labs but does not state that organ function is adequate or provide the Dose Optimization Substudy's specific organ-function thresholds.", "q": "Does the patient meet the Dose Optimization Substudy's specific organ-function requirements for bone marrow, kidney, and liver function?", "first": ["pass", "Key labs show ANC 2.4, hemoglobin 11.3, platelets 215, CrCl ~72, bilirubin 0.6, and normal AST/ALT, which are generally adequate, though protocol thresholds are not specified."], "second": ["unknown", "The summary lists key labs but does not state that organ function is adequate or provide the Dose Optimization Substudy's specific organ-function thresholds."]}];
+const NO_MOTION = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const WORD = { pass: "Meets", fail: "Rules out", unknown: "Missing information" };
+const STAMP = { pass: "✓ Meets", fail: "✕ Rules out", unknown: "? Missing" };
+const kind = r => r.type === "exclusion" ? "Exclusion rule" : "Inclusion rule";
+const shortReason = r => r.first ? "" : r.reason;
+
+addEventListener("scroll", () => $("bar").classList.toggle("scrolled", scrollY > 8), { passive: true });
+
+// ---- hero: the rule card cycles through real rules
+const CARD = { i: 0, timer: null, paused: NO_MOTION, steps: [] };
+const order = [0, 1, 2, 4, 3, 5, 6, 7];  // a mix of verdicts, a disagreement early
+order.forEach((k, j) => {
+  const b = document.createElement("button");
+  b.type = "button"; b.setAttribute("aria-label", `Rule ${j + 1} of ${order.length}`);
+  b.onclick = () => { CARD.i = j; showRule(); };
+  $("rc-dots").append(b);
+});
+function clearSteps() { CARD.steps.forEach(clearTimeout); CARD.steps = []; }
+function showRule() {
+  clearSteps();
+  const r = RULES[order[CARD.i]];
+  [...$("rc-dots").children].forEach((b, j) => { b.classList.toggle("on", j === CARD.i); b.setAttribute("aria-current", j === CARD.i ? "true" : "false"); });
+  $("rc-count").textContent = `${CARD.i + 1} of ${order.length}`;
+  $("rc-meta").innerHTML = `<b>${esc(r.nct)}</b> · ${kind(r)}`;
+  $("rc-rule").textContent = r.rule;
+  const st = $("rc-stamp"), why = $("rc-why");
+  st.className = "stamp"; st.textContent = ""; why.className = "rc-why"; why.innerHTML = "";
+  const stampIt = () => { st.className = `stamp ${r.v} on`; st.textContent = STAMP[r.v]; };
+  const explain = () => {
+    why.innerHTML = r.first
+      ? `<div class="two"><div><b>First check: ${WORD[r.first[0]]}</b>${esc(r.first[1])}</div><div><b>Second check: ${WORD[r.second[0]]}</b>${esc(r.second[1])}</div></div>The checks disagree, so the rule is marked missing, not guessed.${r.q ? `<span class="ask">It asks: “${esc(r.q)}”</span>` : ""}`
+      : `${esc(shortReason(r))}${r.v === "unknown" && r.q ? `<span class="ask">It asks: “${esc(r.q)}”</span>` : ""}`;
+    why.className = "rc-why on";
+  };
+  if (NO_MOTION) { stampIt(); explain(); }
+  else { CARD.steps.push(setTimeout(stampIt, 700), setTimeout(explain, 1000)); }
+  schedule();
+}
+function schedule() {
+  clearTimeout(CARD.timer);
+  if (CARD.paused) return;
+  const r = RULES[order[CARD.i]];
+  CARD.timer = setTimeout(() => { CARD.i = (CARD.i + 1) % order.length; showRule(); }, r.first ? 9000 : 6000);
+}
+$("rc-next").onclick = () => { CARD.i = (CARD.i + 1) % order.length; showRule(); };
+$("rc-pause").onclick = () => { CARD.paused = !CARD.paused; $("rc-pause").textContent = CARD.paused ? "Play" : "Pause"; schedule(); };
+if (NO_MOTION) $("rc-pause").textContent = "Play";
+const card = document.querySelector(".rulecard");
+card.addEventListener("mouseenter", () => clearTimeout(CARD.timer));
+card.addEventListener("mouseleave", () => schedule());
+showRule();
+
+// ---- quiz: you be the screener
+const QUIZ = { items: [0, 1, 8], i: 0, agreed: 0 };  // meets, rules out, then the disagreement
+function showQ() {
+  const r = RULES[QUIZ.items[QUIZ.i]];
+  $("q-pos").textContent = `Rule ${QUIZ.i + 1} of ${QUIZ.items.length}`;
+  $("q-trial").textContent = r.nct;
+  $("q-rule").textContent = r.rule;
+  $("q-type").textContent = r.type === "exclusion" ? "Exclusion rule: if the patient has this, they cannot join." : "Inclusion rule: the patient must have this to join.";
+  document.querySelectorAll(".choices button").forEach(b => { b.disabled = false; b.className = ""; });
+  $("q-reveal").className = "reveal"; $("q-reveal").innerHTML = ""; $("q-next").hidden = true;
+}
+document.querySelectorAll(".choices button").forEach(b => b.onclick = () => {
+  const r = RULES[QUIZ.items[QUIZ.i]], mine = b.dataset.v, same = mine === r.v;
+  if (same) QUIZ.agreed++;
+  document.querySelectorAll(".choices button").forEach(x => { x.disabled = true; x.classList.toggle("pick", x === b); x.classList.toggle("right", x.dataset.v === r.v); });
+  const body = r.first
+    ? `<div class="two"><div><b>First check: ${WORD[r.first[0]]}</b>${esc(r.first[1])}</div><div><b>Second check: ${WORD[r.second[0]]}</b>${esc(r.second[1])}</div></div>`
+      + `The labs look normal, but the trial never says what “adequate” means. The two checks disagreed, so TrialSprint marked it missing instead of picking one.<span class="ask">It asks: “${esc(r.q)}”</span>`
+    : esc(r.reason);
+  $("q-reveal").innerHTML = `<span class="verdict">${same ? "You agree with TrialSprint" : "TrialSprint decided differently"}: ${WORD[r.v]}.</span> ${body}`;
+  $("q-reveal").className = "reveal on";
+  const last = QUIZ.i === QUIZ.items.length - 1;
+  $("q-next").textContent = last ? "See your result" : "Next rule";
+  $("q-next").hidden = false; $("q-next").focus({ preventScroll: true });
+});
+$("q-next").onclick = () => {
+  if (QUIZ.i < QUIZ.items.length - 1) { QUIZ.i++; showQ(); return; }
+  $("quiz").innerHTML = `<p class="score">You agreed with TrialSprint on ${QUIZ.agreed} of ${QUIZ.items.length} rules.</p>`
+    + `<p>The third rule is the point. A tool that always answers would have said “meets” and moved on. TrialSprint noticed that the rule cannot be settled from the record, said so, and turned it into a question for the care team.</p>`
+    + `<p><a class="btn" href="/app">See all 829 rules in the screener</a></p>`;
+};
+showQ();
+
+// ---- how it works: steps light up as they come into view
+const io = "IntersectionObserver" in window && !NO_MOTION
+  ? new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("on"); io.unobserve(e.target); } }), { threshold: .6 })
+  : null;
+document.querySelectorAll(".step").forEach((s, k) => io ? (s.style.transitionDelay = `${k * 120}ms`, io.observe(s)) : s.classList.add("on"));
+</script>
+</body>
+</html>
