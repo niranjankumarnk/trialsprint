@@ -29,12 +29,29 @@ Trials are screened in parallel, so the per-trial time is not 32 s / 50.
 
 | Trial | Criteria | Your time | Your verdicts agree with the app on |
 | --- | --- | --- | --- |
-| NCT07151040 | 6 | ___ min | ___ / 6 |
-| NCT05877599 | 26 | ___ min | ___ / 26 |
+| NCT07151040 | 6 | 5-10 min (self-timed) | 4 / 6 |
+| NCT05877599 | 26 | 5-10 min (self-timed) | 10 / 26 |
+
+Who did the manual screening: the builder, a non-clinician developer, with no
+AI help. Some rules used medical terminology the builder did not understand;
+those were marked missing information rather than guessed, which is the
+cautious answer and also why the agreement on the 26-rule trial is low
+(TrialSprint marked 17 of its rules as met). A clinician review is the next
+step; TrialSprint's verdicts are not ground truth.
+
+TrialSprint's verdicts on the same two trials (for the agreement count):
+NCT07151040: 3 meets, 3 missing, 0 rules out. NCT05877599: 17 meets,
+9 missing, 0 rules out.
 
 ## How to report it
 
-Use your measured numbers only, for example: "Screening one 26-criterion trial
-by hand took me N minutes; TrialSprint screened 50 trials (829 criteria) in
-32 seconds, and agreed with me on X of 26 criteria." Say who did the manual
-screening (for example: "a non-clinician developer").
+"I am not a clinician. Screening one 6-rule trial by hand took me 5 to 10
+minutes, and one 26-rule trial 5 to 10 minutes; where the wording was medical
+terminology I did not know, I marked the rule missing rather than guess. I
+agreed with TrialSprint on 4 of 6 rules and 10 of 26 rules. TrialSprint
+screened 50 trials (829 rules) in 32 seconds for $0.45. A real coordinator
+may be faster than me, and a clinician should review both sides."
+
+Assumption stated plainly: at 5-10 minutes per trial, 50 trials by hand is
+4 to 8 hours of one person's time, against 32 seconds and $0.45. The
+builder's pace is not a coordinator's pace.

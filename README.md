@@ -59,11 +59,32 @@ Every trial then lands in one of three tiers:
 
 One recorded run: **50 trials, 829 rules, 32 seconds, $0.45**.
 
+## Who it is for and why it matters
+
+**The user:** a clinical trial coordinator or nurse navigator who matches patients to recruiting trials.
+
+**Today:** the coordinator opens each trial's eligibility list (20-30 rules of labs, prior treatments, biomarkers and stage) and checks it against the patient's chart by hand, one trial at a time. So a patient is checked against a handful of trials, not all of them.
+
+**What we measured** (the builder, a non-clinician developer, stopwatch, no AI help):
+
+| Trial | Rules | Time by hand | Agreed with TrialSprint on |
+| --- | --- | --- | --- |
+| NCT07151040 | 6 | 5-10 min | 4 / 6 rules |
+| NCT05877599 | 26 | 5-10 min | 10 / 26 rules |
+
+TrialSprint: **50 trials, 829 rules, 32 seconds, $0.45 per patient.** At 5-10 minutes per trial, 50 trials by hand is 4 to 8 hours of one person's time.
+
+**Assumptions, stated plainly:**
+- The builder is not a clinician, and marked rules with unfamiliar medical terminology as missing rather than guess. That is why agreement on the 26-rule trial is low (TrialSprint marked 17 of those rules as met). A coordinator would likely be faster and agree more often; a clinician should review both sides.
+- TrialSprint's verdicts are not ground truth. Its accuracy is 49/50 on the hand-labelled set in `eval/`.
+- The saving is reading time, not the coordinator's judgement: TrialSprint is a screening aid, and the trial team decides eligibility.
+
 ## What it does not do (limits)
 
 - **Invented data only.** Patients and the autopilot's charts are written for the demo.
 - **Only one condition has been tested:** non-small cell lung cancer. The engine is general, but other conditions are unmeasured, and the autopilot's chart agent has charts only for the three lung-cancer examples.
 - **Small evaluation, labelled by non-clinicians:** 50 rules for one invented patient. A clinician review would be the next step.
+- **The only human comparison so far is the builder's own timed pass:** 4/6 and 10/26 agreement with the app, mostly because unfamiliar terminology was marked missing by hand (see "Who it is for and why it matters"). A clinician review would be the next step.
 - **Not fully deterministic.** Across 3 identical runs, 8 of 860 rules flipped between meets and rules out; 3 of 50 trials changed tier.
 - **Registry wording can be ambiguous.** Exclusions worded as requirements (6 of 3,120 seen) are left as "missing" with a note to check the protocol.
 - **Distances are city to city**, from the patient's "City:" line to the trial site's city, not door to door.
