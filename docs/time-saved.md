@@ -32,8 +32,8 @@ Trials are screened in parallel, so the per-trial time is not 32 s / 50.
 | NCT07151040 | 6 | 5-10 min (self-timed) | 4 / 6 |
 | NCT05877599 | 26 | 5-10 min (self-timed) | 10 / 26 |
 
-Who did the manual screening: the builder, a non-clinician developer, with no
-AI help. Some rules used medical terminology the builder did not understand;
+Who did the manual screening: the builder, a developer who is not a clinician
+but knows some medical terms, with no AI help. Some rules used medical terminology the builder did not understand;
 those were marked missing information rather than guessed, which is the
 cautious answer and also why the agreement on the 26-rule trial is low
 (TrialSprint marked 17 of its rules as met). A clinician review is the next
@@ -55,3 +55,9 @@ may be faster than me, and a clinician should review both sides."
 Assumption stated plainly: at 5-10 minutes per trial, 50 trials by hand is
 4 to 8 hours of one person's time, against 32 seconds and $0.45. The
 builder's pace is not a coordinator's pace.
+
+Estimate, not measured: the builder's own estimate is that an experienced
+person (a coordinator who knows the terminology) still takes about 3-5 minutes
+per trial by hand. At that pace, 50 trials is about 2.5 to 4 hours. This has
+not been timed with a coordinator and is labelled an estimate wherever it is
+used.

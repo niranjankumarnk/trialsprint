@@ -65,17 +65,17 @@ One recorded run: **50 trials, 829 rules, 32 seconds, $0.45**.
 
 **Today:** the coordinator opens each trial's eligibility list (20-30 rules of labs, prior treatments, biomarkers and stage) and checks it against the patient's chart by hand, one trial at a time. So a patient is checked against a handful of trials, not all of them.
 
-**What we measured** (the builder, a non-clinician developer, stopwatch, no AI help):
+**What we measured** (the builder: a developer, not a clinician, who knows some medical terms; stopwatch; no AI help):
 
 | Trial | Rules | Time by hand | Agreed with TrialSprint on |
 | --- | --- | --- | --- |
 | NCT07151040 | 6 | 5-10 min | 4 / 6 rules |
 | NCT05877599 | 26 | 5-10 min | 10 / 26 rules |
 
-TrialSprint: **50 trials, 829 rules, 32 seconds, $0.45 per patient.** At 5-10 minutes per trial, 50 trials by hand is 4 to 8 hours of one person's time.
+TrialSprint: **50 trials, 829 rules, 32 seconds, $0.45 per patient.** At 5-10 minutes per trial, 50 trials by hand is 4 to 8 hours of one person's time. The builder's estimate (not measured) is that an experienced coordinator still needs about 3-5 minutes per trial, which is 2.5 to 4 hours for 50 trials.
 
 **Assumptions, stated plainly:**
-- The builder is not a clinician, and marked rules with unfamiliar medical terminology as missing rather than guess. That is why agreement on the 26-rule trial is low (TrialSprint marked 17 of those rules as met). A coordinator would likely be faster and agree more often; a clinician should review both sides.
+- The builder is not a clinician (though familiar with some medical terms) and marked rules with unfamiliar terminology as missing rather than guess. That is why agreement on the 26-rule trial is low (TrialSprint marked 17 of those rules as met). A coordinator would likely be faster and agree more often; a clinician should review both sides.
 - TrialSprint's verdicts are not ground truth. Its accuracy is 49/50 on the hand-labelled set in `eval/`.
 - The saving is reading time, not the coordinator's judgement: TrialSprint is a screening aid, and the trial team decides eligibility.
 
