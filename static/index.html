@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TrialSprint</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&display=swap">
 <!-- Three.js is loaded only when the 3D view is opened (pinned version). -->
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
@@ -420,6 +423,75 @@
     #detail td { border:0; padding:2px 0; }
     #detail td:first-child { display:none; }
   }
+
+  /* ================= finish: "clinical journal" =================
+     One idea: read like a well-set medical journal. Cool paper, deep ink,
+     serif figures for every number that matters, hairlines instead of boxes.
+     Tier and chart colours are unchanged (validated for colour-blind use). */
+  :root {
+    --bg:#f6f7f9; --ink:#14213d; --muted:#5a6678; --line:#e2e6ec; --line2:#cfd5de;
+    --accent:#2747a8; --accent-soft:#eef2fb; --agent:#4b3a9a; --agent-soft:#f3f1fa;
+    --radius:14px; --shadow:0 1px 0 rgba(20,33,61,.04), 0 10px 28px -16px rgba(20,33,61,.18);
+    --serif:"Source Serif 4","Iowan Old Style",Georgia,serif;
+    --sans:"IBM Plex Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  }
+  body { font-family:var(--sans); -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; }
+  button, input, select { font-family:var(--sans); }
+  ::selection { background:#dfe6f7; }
+
+  header.top { padding-top:18px; padding-bottom:18px; border-bottom-color:var(--line); }
+  header h1 { font-family:var(--serif); font-weight:600; font-size:27px; letter-spacing:-.4px; line-height:1.1; }
+  header .lead { font-size:14px; margin-top:3px; }
+  .logo { background:var(--ink) !important; animation:none !important; font-family:var(--serif); font-weight:600; font-size:17px; letter-spacing:0; width:40px; height:40px; }
+  .tourbtn { border-color:var(--line2); color:var(--ink); font-weight:500; }
+  .tourbtn:hover { border-color:var(--accent); color:var(--accent); background:#fff; }
+
+  .card { border-color:var(--line); }
+  .step { text-transform:none; letter-spacing:0; font-size:15px; font-weight:600; color:var(--ink); font-family:var(--serif); }
+  .step .num { background:transparent; color:var(--accent); border:1.5px solid currentColor; font-family:var(--sans); font-size:11.5px; font-weight:600; }
+  .examples .ex { border-color:var(--line); border-radius:10px; }
+  .examples .ex b { font-weight:600; }
+  .examples .ex.sel { background:#f7f9fe; box-shadow:0 0 0 1px var(--accent) inset; }
+  .bigbtn { font-weight:600; letter-spacing:.1px; }
+  #replay.bigbtn { background:var(--ink); border-color:var(--ink); }
+  #run.bigbtn:not(:disabled) { background:var(--accent); border-color:var(--accent); }
+  .seg { background:#eef0f4; }
+
+  /* the key-findings band: the one bold thing on the page */
+  #hero { background:var(--ink) !important; }
+  #hero .ht { padding:18px 22px; }
+  #hero .ht + .ht { border-left-color:rgba(255,255,255,.1); }
+  #hero .hn { font-family:var(--serif); font-weight:600; font-size:38px; letter-spacing:-.6px; font-variant-numeric:lining-nums tabular-nums; }
+  #hero .hn small { font-family:var(--sans); font-size:15px; color:#9fb0d6; }
+  #hero .hlb { color:#b9c3d9; font-weight:500; font-size:12.5px; }
+  #replaybanner { background:#f7f9fe; color:var(--ink); border-bottom-color:var(--line); font-weight:500; }
+  #replaybanner .sub { color:var(--muted); }
+
+  .tiercard { border-color:var(--line); border-radius:12px; padding:12px 14px; }
+  .tiercard .n { font-family:var(--serif); font-weight:600; font-size:32px; letter-spacing:-.4px; }
+  .tiercard .l { font-weight:500; }
+  .wicounts .n { font-family:var(--serif); font-weight:600; font-size:24px; }
+  .progress { height:4px; background:#e9ecf2; }
+  #progbar, .progress.busy #progbar { background:var(--accent) !important; animation:none !important; }
+  .progress.busy::after { background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent) !important; background-size:40% 100% !important; background-repeat:no-repeat !important; }
+
+  .dcard { border-color:var(--line); border-radius:14px; padding:16px 18px; }
+  .dcard h2, #feed h2, #trace h2, #tour-card h3 { font-family:var(--serif); font-weight:600; letter-spacing:-.1px; }
+  .dcard h2 { font-size:18px; }
+  #feed h2 { font-size:15px; }
+  #feed { border-color:var(--line); background:#fff; }
+  #feed .fhead { background:#fbfcfd; }
+  .frow.big .verdictline { color:var(--ink); }
+  .morebtn { border-color:var(--line2); background:#fff; color:var(--ink); font-weight:500; }
+  .morebtn:hover { border-color:var(--accent); color:var(--accent); background:#fff; }
+  nav.tabs button { font-weight:500; }
+
+  #tour-card { border-radius:16px; padding:16px 18px; }
+  #tour-card h3 { font-size:19px; }
+  #tour-spot { outline-color:#8ea2d8; }
+  footer { background:#fbfaf5; border-top-color:var(--line); color:#3a4456; font-weight:500; }
+
+  @media (max-width: 980px) { #hero .hn { font-size:26px; } header h1 { font-size:22px; } }
 </style>
 </head>
 <body>
@@ -1098,7 +1170,7 @@ function renderHero() {
   else if (!busy && st.elapsed_s != null) { set("h-secs", (+st.elapsed_s).toFixed(1)); set("h-secs-l", "seconds"); }
   const cost = HERO.cost, base = HERO.base;
   set("h-cost", cost ? money(cost) : cost === 0 ? "$0.00" : "–");
-  set("h-cost-l", `per patient · ${trials.length} trials${o ? (o.followup ? " · incl. live follow-up" : " · original run") : ""}`);
+  set("h-cost-l", `per patient · ${trials.length} trials${o && o.followup ? " · incl. live follow-up" : ""}`);
   if (base && cost && base > cost) { set("h-x", `~${(base / cost).toFixed(0)}×`); set("h-x-l", `cheaper than ${esc(opusName())}<br>(estimate)`); }
   else set("h-x", "–");
   drawSpark();
