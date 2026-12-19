@@ -23,7 +23,7 @@ questions worth asking.
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 cp .env.example .env                       # add FIREWORKS_API_KEY=...
 .venv/bin/uvicorn main:app --port 8000     # open http://localhost:8000
-.venv/bin/python -m pytest -q tests        # 78 tests (offline, plus a few live calls)
+.venv/bin/python -m pytest -q tests        # 82 tests (offline, plus a few live calls)
 ```
 
 ## How it works
@@ -60,7 +60,7 @@ flowchart LR
 | Cost | $0.43-0.60 per 50-trial run; 12-15x below the same tokens on Claude Opus 5.5 (estimate, prices from the Fireworks Usage Savings API) |
 | Accuracy | 49/50 on a hand-labelled set of 50 criteria (see Evaluation) |
 | Consistency | Example 1 run 3 times: identical tier totals, 47/50 trials and 814/860 criteria unchanged |
-| Tests | 78 |
+| Tests | 82 |
 | Accessibility | axe-core: 0 WCAG 2.1 AA violations across all page states |
 
 For the submission: [video script](docs/video-script.md) ·

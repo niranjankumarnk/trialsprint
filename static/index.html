@@ -316,10 +316,28 @@
   #cost-svg { width:100%; height:230px; display:block; }
   #cost-svg .grid { stroke:#eef1f5; } #cost-svg .ax { fill:var(--muted); font-size:11px; } #cost-svg .lbl { fill:var(--ink); font-size:12px; font-weight:700; }
   #cost-svg .lbl2 { fill:var(--muted); font-size:11px; }
+  .mapflex { display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:14px; margin-top:10px; }
+  #map { height:380px; border-radius:10px; border:1px solid var(--line); background:#eef2f6; z-index:0; }
+  #mp-head { font-size:13px; color:#374151; margin:0 0 6px; min-height:18px; }
+  #mp-head b { color:var(--ink); }
+  #mp-list { max-height:356px; overflow:auto; border:1px solid var(--line); border-radius:10px; }
+  .mrow { all:unset; box-sizing:border-box; display:grid; grid-template-columns:12px minmax(0,1fr) auto; gap:8px; align-items:center; width:100%; padding:7px 10px; border-bottom:1px solid #eef1f5; cursor:pointer; font-size:12.5px; }
+  .mrow:last-child { border-bottom:0; } .mrow:hover, .mrow.on { background:#f3f6fb; }
+  .mrow:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+  .mrow .dot { width:10px; height:10px; border-radius:50%; }
+  .mrow .nm { min-width:0; } .mrow .nm b { font-variant-numeric:tabular-nums; }
+  .mrow .nm span { display:block; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .mrow .mi { font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .mpop { font:12.5px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; max-width:260px; }
+  .mpop b { display:block; } .mpop .t { color:#475569; margin:2px 0 4px; }
+  .mpop button { margin-top:6px; font-size:12px; padding:4px 8px; }
+  .homepin { background:#111827; color:#fff; font:700 11px/1 system-ui, sans-serif; padding:5px 8px; border-radius:99px; white-space:nowrap; box-shadow:0 2px 6px rgba(0,0,0,.3); border:2px solid #fff; position:absolute; left:0; bottom:9px; transform:translateX(-50%); }
+  .homepin::after { content:""; position:absolute; left:50%; top:100%; width:2px; height:7px; background:#111827; transform:translateX(-50%); }
+  .homering { position:absolute; left:-5px; top:-5px; width:10px; height:10px; border-radius:50%; border:2.5px solid #111827; background:transparent; box-sizing:border-box; }
   #dtip { position:fixed; z-index:60; pointer-events:none; max-width:320px; background:rgba(17,24,39,.95); color:#fff; font-size:12px; line-height:1.45; padding:8px 10px; border-radius:8px; box-shadow:var(--shadow); }
   #dtip .tt { color:#cbd5e1; display:block; }
   #dash-empty { padding:36px 12px; text-align:center; color:var(--muted); }
-  @media (max-width: 980px) { #dash, #techdash { grid-template-columns:minmax(0,1fr); } .wiflex { grid-template-columns:1fr; } .hbar { grid-template-columns:110px minmax(0,1fr) 36px; } }
+  @media (max-width: 980px) { #dash, #techdash { grid-template-columns:minmax(0,1fr); } .mapflex { grid-template-columns:1fr; } #map { height:300px; } .wiflex { grid-template-columns:1fr; } .hbar { grid-template-columns:110px minmax(0,1fr) 36px; } }
 
   /* ---- motion & feel: every animation is gated on prefers-reduced-motion ---- */
   .progress { position:relative; }
@@ -554,6 +572,18 @@ City: Boston, Massachusetts, USA.</textarea>
                 <p class="small muted">What-if only: the official tiers above keep the fixed rule and nothing is re-checked.</p>
               </div>
               <div><svg id="wi-svg" role="img" aria-label="What-if chart"></svg></div>
+            </div>
+          </section>
+          <section class="dcard wide" aria-labelledby="mp-h">
+            <div class="dtop"><div><h2 id="mp-h">Where these trials recruit</h2>
+              <div class="sub" id="mp-sub">The nearest recruiting site of each trial, measured city to city from the patient's home. Click a pin or a row.</div></div>
+              <div class="seg mini" role="group" aria-label="Show on the map">
+                <button type="button" id="mp-possible" class="on" aria-pressed="true">Still possible</button>
+                <button type="button" id="mp-all" aria-pressed="false">All trials</button>
+              </div></div>
+            <div class="mapflex">
+              <div id="map" role="region" aria-label="Map of trial sites; the list beside it has the same trials"></div>
+              <div><div id="mp-head"></div><div id="mp-list" role="list"></div></div>
             </div>
           </section>
           <section class="dcard" aria-labelledby="bl-h">
@@ -803,6 +833,7 @@ function showTab(name) {
   ["dash", "trials", "questions", "agents"].forEach(n => $(`tab-${n}`).hidden = n !== name);
   if (name === "trials" && typeof V3 !== "undefined" && V3.active && V3.ready) { resize3d(); sync3d(); }  // resume 3D
   if ((name === "dash" || name === "agents") && typeof renderDash === "function") renderDash();
+  if (name === "dash" && typeof LOC !== "undefined" && LOC.map) LOC.map.invalidateSize();  // the map was sized while hidden
 }
 document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
 function setFilter(f) {
@@ -994,6 +1025,7 @@ function setBusy(b) {
   $("autopilot").disabled = b;
   document.querySelectorAll(".examples .ex, .left .seg button").forEach(x => x.disabled = b);
   if (!b && !replaying) setModePill("", trials.length ? "Finished" : "Ready");
+  if (!b) scheduleDash();  // e.g. the map frames the finished run
 }
 
 // ---------------------------------------------------------------- agent trace
@@ -1987,9 +2019,143 @@ function renderDash() {
   if ($("tab-dash").hidden) return;
   $("dash-empty").hidden = trials.length > 0; $("dash").hidden = !trials.length;
   if (!trials.length) { DASH.dots.clear(); $("wi-svg").innerHTML = ""; $("bl-chart").innerHTML = ""; $("bl-list").innerHTML = ""; return; }
-  renderWhatIf(); renderBlockers(); renderFunnel();
+  renderWhatIf(); renderMap(); renderBlockers(); renderFunnel();
 }
 addEventListener("resize", () => scheduleDash());
+
+// ---------------- map: where the trials recruit
+// Sites and coordinates come from ClinicalTrials.gov (/locations, no model call).
+// Each trial is drawn at its nearest recruiting site; Leaflet loads on first use.
+const LOC = { key: null, data: null, loading: false, err: null, map: null, layer: null, sig: null, fitKey: null, mode: "possible", marks: new Map() };
+const TIER_COL = { "closest match": "#15803d", "needs more information": "#b45309", "not eligible": "#b91c1c" };
+const TIER_SHORT = { "closest match": "Closest match", "needs more information": "Needs info", "not eligible": "Not eligible" };
+let leafletP = null;
+function loadLeaflet() {
+  if (window.L) return Promise.resolve();
+  return leafletP ||= new Promise((ok, bad) => {
+    const css = document.createElement("link");
+    css.rel = "stylesheet"; css.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"; css.crossOrigin = "";
+    css.integrity = "sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=";
+    const js = document.createElement("script");
+    js.src = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"; js.crossOrigin = "";
+    js.integrity = "sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=";
+    js.onload = ok; js.onerror = () => { leafletP = null; bad(new Error("map library did not load")); };
+    document.head.append(css, js);
+  });
+}
+function miles(a, b) {  // great-circle distance
+  const R = 3958.8, r = x => x * Math.PI / 180, dLat = r(b.lat - a.lat), dLon = r(b.lon - a.lon);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+function cityOf(text) { const m = (text || "").match(/^\s*(?:city|location|lives in)\s*[:\-]\s*(.+?)\.?\s*$/im); return m ? m[1].trim() : ""; }
+async function loadLocations(key) {
+  LOC.loading = true; LOC.err = null;
+  try {
+    const resp = await api("/locations", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids: trials.map(t => t.nct_id), patient: `City: ${cityOf($("patient").value)}` }) });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const d = await resp.json();
+    if (key === LOC.want) { LOC.data = d; LOC.key = key; LOC.sig = null; }
+  } catch (e) { LOC.err = e.message; LOC.key = key; }
+  LOC.loading = false; scheduleDash();
+}
+function nearestSite(t) {
+  const all = (LOC.data && LOC.data.sites[t.nct_id]) || [];
+  const rec = all.filter(s => s.status === "RECRUITING"), pool = rec.length ? rec : all, home = LOC.data && LOC.data.patient;
+  if (!pool.length) return null;
+  if (!home) return { site: pool[0], mi: null, n: all.length };
+  let best = null;
+  for (const s of pool) { const mi = miles(home, s); if (!best || mi < best.mi) best = { site: s, mi }; }
+  return { ...best, n: all.length };
+}
+const fmtMi = mi => mi == null ? "" : mi < 1 ? "same city" : mi < 10 ? `${mi.toFixed(1)} mi` : `${Math.round(mi).toLocaleString()} mi`;
+function renderMap() {
+  const key = trials.map(t => t.nct_id).join(",") + "|" + cityOf($("patient").value);
+  LOC.want = key;
+  if (LOC.key !== key) {
+    $("mp-head").textContent = "Loading trial sites from ClinicalTrials.gov…";
+    if (!LOC.loading) loadLocations(key);
+    return;
+  }
+  if (LOC.err) { $("mp-head").textContent = `Could not load trial sites (${LOC.err}).`; return; }
+  if (!window.L) { loadLeaflet().then(() => scheduleDash(), e => { $("mp-head").textContent = `The map could not load (${e.message}); the list still works.`; }); }
+  const home = LOC.data.patient;
+  const rows = [];
+  trials.forEach((t, i) => {
+    const tier = t.score && t.score.tier, possible = t.score && !t.score.fail;
+    if (LOC.mode === "possible" && !possible) return;
+    const near = nearestSite(t);
+    if (near) rows.push({ t, i, tier: tier || null, near });
+  });
+  rows.sort((a, b) => (a.near.mi ?? 1e9) - (b.near.mi ?? 1e9));
+  // summary line and list
+  const local = rows.filter(r => r.near.mi != null && r.near.mi <= 100).length;
+  $("mp-head").innerHTML = !rows.length ? (LOC.mode === "possible" ? "No still-possible trial yet." : "No trial sites yet.")
+    : home ? `<b>${local}</b> of ${rows.length} ${LOC.mode === "possible" ? "still-possible " : ""}trial${rows.length === 1 ? "" : "s"} recruit within 100 mi of ${esc(home.label.split(",")[0])}. Nearest: <b>${rows[0].near.mi < 1 ? "in the same city" : fmtMi(rows[0].near.mi)}</b>.`
+      + (() => { const c = rows.filter(r => r.tier === "closest match" && r.near.mi != null);
+        return c.length ? ` Closest match${c.length > 1 ? "es" : ""}: ${c.slice(0, 3).map(r => `<b>${esc(r.near.site.city)} · ${fmtMi(r.near.mi)}</b>`).join(", ")}.` : ""; })()
+    : "Patient's city not found in the summary, so no distances.";
+  const sig = LOC.mode + "|" + busy + "|" + rows.map(r => r.t.nct_id + ":" + (r.tier || "")).join(",");
+  if (sig === LOC.sig && (!window.L || LOC.map)) return;  // nothing changed since the last draw
+  LOC.sig = sig;
+  const list = $("mp-list");
+  list.innerHTML = rows.slice(0, 60).map(r => `<button type="button" class="mrow" role="listitem" data-n="${esc(r.t.nct_id)}">`
+    + `<span class="dot" style="background:${TIER_COL[r.tier] || "#94a3b8"}"></span>`
+    + `<span class="nm"><b>${esc(r.t.nct_id)}</b> · ${esc(TIER_SHORT[r.tier] || "screening…")}<span>${esc(r.near.site.city)}${r.near.site.state ? ", " + esc(r.near.site.state) : ""} · ${esc(r.near.site.facility)}</span></span>`
+    + `<span class="mi">${fmtMi(r.near.mi)}</span></button>`).join("");
+  list.querySelectorAll(".mrow").forEach(b => b.onclick = () => focusMarker(b.dataset.n));
+  if (!window.L) return;
+  // map
+  if (!LOC.map) {
+    LOC.map = L.map("map", { scrollWheelZoom: false, worldCopyJump: true, zoomSnap: 0.5 });
+    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", { maxZoom: 16,
+      attribution: "Tiles &copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors · sites: ClinicalTrials.gov" }).addTo(LOC.map);
+    LOC.layer = L.layerGroup().addTo(LOC.map);
+    LOC.map.on("popupopen", e => {
+      const b = e.popup.getElement().querySelector("button[data-i]");
+      if (b) b.onclick = () => openDrawer(+b.dataset.i);
+    });
+  }
+  LOC.layer.clearLayers(); LOC.marks.clear();
+  const pts = [];
+  for (const r of rows.slice().reverse()) {  // nearest drawn last, on top
+    const s = r.near.site, ne = r.tier === "not eligible";
+    const m = L.circleMarker([s.lat, s.lon], { radius: r.tier === "closest match" ? 10 : ne ? 5 : 7, color: "#fff", weight: 2,
+      fillColor: TIER_COL[r.tier] || "#94a3b8", fillOpacity: ne ? 0.55 : 0.95 });
+    m.bindTooltip(`${r.t.nct_id} · ${TIER_SHORT[r.tier] || "screening"}${r.near.mi != null ? " · " + fmtMi(r.near.mi) : ""}`);
+    m.bindPopup(`<div class="mpop"><b>${esc(r.t.nct_id)} · ${esc(TIER_SHORT[r.tier] || "screening…")}</b><div class="t">${esc(r.t.title.slice(0, 140))}</div>`
+      + `Nearest recruiting site: ${esc(s.facility)}, ${esc(s.city)}${s.state ? ", " + esc(s.state) : ""}${r.near.mi != null ? ` · <b style="display:inline">${fmtMi(r.near.mi)}</b>` : ""}`
+      + `<br>${r.near.n} site${r.near.n === 1 ? "" : "s"} in all.<br><button type="button" class="secondary" data-i="${r.i}">See every rule</button></div>`);
+    m.addTo(LOC.layer); LOC.marks.set(r.t.nct_id, m); pts.push(r);
+  }
+  if (home) L.marker([home.lat, home.lon], { icon: L.divIcon({ className: "", html: '<span class="homering"></span><span class="homepin">Patient</span>', iconSize: [0, 0] }),
+    zIndexOffset: 1000, keyboard: false, title: `Patient: ${home.label}` }).addTo(LOC.layer);
+  // frame the patient and nearby sites; far-away sites stay one zoom-out away
+  const fitKey = LOC.key + "|" + LOC.mode + "|" + (busy ? "running" : "done");  // frame again once the run ends
+  if (LOC.fitKey !== fitKey && pts.length) {
+    LOC.fitKey = fitKey;
+    const near = home ? pts.filter(r => r.near.mi != null && r.near.mi < 1200) : pts;
+    const use = (near.length ? near : pts).map(r => [r.near.site.lat, r.near.site.lon]);
+    if (home) use.push([home.lat, home.lon]);
+    LOC.map.invalidateSize();
+    LOC.map.fitBounds(use, { padding: [28, 28], maxZoom: 9, animate: !NO_MOTION });
+  }
+}
+function focusMarker(nct) {
+  const m = LOC.marks.get(nct); if (!m || !LOC.map) return;
+  $("mp-list").querySelectorAll(".mrow").forEach(b => b.classList.toggle("on", b.dataset.n === nct));
+  const z = Math.max(LOC.map.getZoom(), 8);
+  NO_MOTION ? LOC.map.setView(m.getLatLng(), z) : LOC.map.flyTo(m.getLatLng(), z, { duration: 0.8 });
+  setTimeout(() => m.openPopup(), NO_MOTION ? 0 : 850);
+}
+function setMapMode(mode) {
+  LOC.mode = mode; LOC.sig = null;
+  [["mp-possible", "possible"], ["mp-all", "all"]].forEach(([id, m]) => { $(id).classList.toggle("on", m === mode); $(id).setAttribute("aria-pressed", String(m === mode)); });
+  renderMap();
+}
+$("mp-possible").onclick = () => setMapMode("possible");
+$("mp-all").onclick = () => setMapMode("all");
 
 // ---------------- 1. what-if tier rule
 function whatIf(s) {

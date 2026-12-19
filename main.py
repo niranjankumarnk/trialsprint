@@ -34,7 +34,7 @@ from charts import chart_for
 from impact import plan, unlocks
 from questions import group_questions
 from scoring import rank, score_trial, tier_counts
-from trials import fetch_trials, prefilter
+from trials import fetch_locations, fetch_trials, locate_city, patient_city, prefilter
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
 STATIC = Path(__file__).resolve().parent / "static"
@@ -538,6 +538,23 @@ def find_saved(name: str) -> Path | None:
 
 
 _meta_cache: dict[tuple[str, float], dict] = {}
+
+
+class LocationsRequest(BaseModel):
+    ids: list[str] = Field(default_factory=list, max_length=600)
+    patient: str = Field("", max_length=20000)
+
+
+@app.post("/locations")
+async def locations(req: LocationsRequest):
+    """Recruiting sites of the given trials and the patient's city on the map.
+    Registry data only, no model call, so it is open in demo mode too. The
+    patient text is only searched for its 'City:' line and is not stored."""
+    try:
+        sites = await fetch_locations(req.ids)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(502, {"code": "registry", "message": f"Could not load trial sites ({type(exc).__name__})."}) from exc
+    return {"sites": sites, "patient": locate_city(patient_city(req.patient), sites)}
 
 
 @app.get("/runs")
