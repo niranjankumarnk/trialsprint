@@ -1,8 +1,10 @@
 # TrialSprint
 
-**TrialSprint checks one cancer patient against every recruiting clinical trial, rule by rule, in about 30 seconds, and never guesses.**
+**TrialSprint checks a patient against every recruiting clinical trial for their condition, rule by rule, in about 30 seconds, and never guesses.**
 
-A patient with lung cancer may be able to join dozens of trials. Each trial has 20 to 30 eligibility rules (lab values, past treatments, biomarkers, stage), and a research coordinator reads them by hand, one trial at a time. TrialSprint does that reading for every trial at once, and shows its work.
+A patient may be able to join dozens of trials. Each trial has 20 to 30 eligibility rules (lab values, past treatments, biomarkers, stage), and a research coordinator reads them by hand, one trial at a time. TrialSprint does that reading for every trial at once, and shows its work.
+
+**Works for any condition; measured on non-small cell lung cancer.** Type any condition into the Settings box on the page (it defaults to `non-small cell lung cancer`); the rules engine itself is not cancer-specific. The examples, the evaluation set and the autopilot's charts are lung cancer.
 
 **Try it:** https://trialsprint.onrender.com
 - A recorded run plays by itself when the page opens (free, no model calls).
@@ -60,7 +62,7 @@ One recorded run: **50 trials, 829 rules, 32 seconds, $0.45**.
 ## What it does not do (limits)
 
 - **Invented data only.** Patients and the autopilot's charts are written for the demo.
-- **One condition tested:** non-small cell lung cancer.
+- **Only one condition has been tested:** non-small cell lung cancer. The engine is general, but other conditions are unmeasured, and the autopilot's chart agent has charts only for the three lung-cancer examples.
 - **Small evaluation, labelled by non-clinicians:** 50 rules for one invented patient. A clinician review would be the next step.
 - **Not fully deterministic.** Across 3 identical runs, 8 of 860 rules flipped between meets and rules out; 3 of 50 trials changed tier.
 - **Registry wording can be ambiguous.** Exclusions worded as requirements (6 of 3,120 seen) are left as "missing" with a note to check the protocol.
