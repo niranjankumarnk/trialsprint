@@ -276,6 +276,20 @@
 
   /* ---- dashboard tab ---- */
   #dash, #techdash { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:14px; }
+  #more { display:contents; }
+  .morebtn { grid-column:1 / -1; all:unset; box-sizing:border-box; cursor:pointer; font-size:13px; font-weight:600; color:var(--accent); padding:8px 12px; border:1px dashed #bfdbfe; border-radius:10px; background:#f8fbff; }
+  .morebtn:hover { background:var(--accent-soft); } .morebtn:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+  .hright { display:flex; align-items:center; gap:10px; }
+  .tourbtn { font:600 12.5px/1 inherit; padding:7px 12px; border-radius:99px; border:1px solid var(--accent); background:#fff; color:var(--accent); cursor:pointer; white-space:nowrap; }
+  .tourbtn:hover { background:var(--accent-soft); } .tourbtn:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  #tour { position:fixed; inset:0; z-index:80; pointer-events:none; }
+  #tour-spot { position:absolute; border-radius:12px; box-shadow:0 0 0 9999px rgba(15,23,42,.55); border:2px solid #fff; outline:2px solid var(--accent); transition:all .35s cubic-bezier(.2,.7,.3,1); pointer-events:none; }
+  #tour-card { position:absolute; pointer-events:auto; width:min(380px, calc(100vw - 24px)); background:#fff; border-radius:14px; box-shadow:0 12px 40px rgba(15,23,42,.35); padding:14px 16px; transition:top .35s cubic-bezier(.2,.7,.3,1), left .35s cubic-bezier(.2,.7,.3,1); }
+  #tour-card .tstep { display:flex; justify-content:space-between; align-items:center; font-size:12px; color:var(--muted); font-weight:600; }
+  #tour-card #tour-x { all:unset; cursor:pointer; color:var(--muted); text-decoration:underline; font-size:12px; }
+  #tour-card #tour-x:hover { color:var(--ink); }
+  #tour-card h3 { margin:6px 0 4px; font-size:16px; } #tour-card p { margin:0 0 12px; font-size:13.5px; color:#374151; line-height:1.45; }
+  #tour-card .tbtns { display:flex; justify-content:flex-end; gap:8px; } #tour-card .tbtns button { padding:7px 14px; border-radius:8px; font-size:13px; }
   #techdash { margin:0 0 16px; }
   .dcard { border:1px solid var(--line); border-radius:12px; padding:14px 16px; background:#fff; min-width:0; }
   .dcard.wide { grid-column:1 / -1; }
@@ -413,7 +427,8 @@
       <p class="lead">Screens a patient against every recruiting clinical trial, rule by rule, in seconds. <b style="color:var(--ink)">It never guesses:</b> missing facts become questions.</p>
     </div>
   </div>
-  <span id="modepill" class="pill" role="status"><span class="dot"></span><span id="modetext">Ready</span></span>
+  <div class="hright"><button type="button" id="tour-btn" class="tourbtn">Take the tour</button>
+  <span id="modepill" class="pill" role="status"><span class="dot"></span><span id="modetext">Ready</span></span></div>
 </header>
 <main class="layout">
   <aside class="left">
@@ -530,6 +545,7 @@ City: Boston, Massachusetts, USA.</textarea>
         </div>
         <details id="statsbox">
           <summary>Run details</summary>
+          <div id="sp-note" class="small muted"></div>
           <div id="statsbar">
             <div class="stat"><b><span id="s-trials">0</span><span class="of"> / <span id="s-total">0</span></span></b><span>trials finished</span></div>
             <div class="stat"><b id="s-rate">0.0</b><span id="l-rate">checks per second</span></div>
@@ -553,6 +569,7 @@ City: Boston, Massachusetts, USA.</textarea>
       <div class="tabpane" id="tab-dash" role="tabpanel" aria-label="Dashboard">
         <div id="dash-empty">The dashboard fills in live as a run streams. Pick an example patient on the left, then watch a saved run (free) or run live.</div>
         <div id="dash" hidden>
+          <button type="button" id="more-btn" class="morebtn" aria-expanded="false" aria-controls="more">More charts: where the trials recruit, what rules them out <span aria-hidden="true">▾</span></button>
           <section class="dcard wide" aria-labelledby="wi-h">
             <div class="dtop"><div><h2 id="wi-h">What if the tier rule were different?</h2>
               <div class="sub">Each dot is a trial nothing rules out. Drag the green box or use the sliders; click a dot for its rules.</div></div></div>
@@ -574,7 +591,8 @@ City: Boston, Massachusetts, USA.</textarea>
               <div><svg id="wi-svg" role="img" aria-label="What-if chart"></svg></div>
             </div>
           </section>
-          <section class="dcard wide" aria-labelledby="mp-h">
+          <div id="more" hidden>
+          <section class="dcard wide" id="mp-card" aria-labelledby="mp-h">
             <div class="dtop"><div><h2 id="mp-h">Where these trials recruit</h2>
               <div class="sub" id="mp-sub">The nearest recruiting site of each trial, measured city to city from the patient's home. Click a pin or a row.</div></div>
               <div class="seg mini" role="group" aria-label="Show on the map">
@@ -596,6 +614,7 @@ City: Boston, Massachusetts, USA.</textarea>
             <div id="bl-chart"></div>
             <div id="bl-list"></div>
           </section>
+          </div>
           <section class="dcard" aria-labelledby="fn-h">
             <h2 id="fn-h">Screening funnel</h2>
             <div class="sub">From registry search to closest matches. Click a step to see those trials.</div>
@@ -710,6 +729,14 @@ City: Boston, Massachusetts, USA.</textarea>
   <div class="panel" role="dialog" aria-modal="true" aria-label="Trial detail">
     <div class="dhead"><button type="button" class="ghost" id="dclose" aria-label="Close">✕ Close</button></div>
     <div id="detail"></div>
+  </div>
+</div>
+<div id="tour" role="dialog" aria-modal="false" aria-labelledby="tour-h" hidden>
+  <div id="tour-spot" aria-hidden="true"></div>
+  <div id="tour-card">
+    <div class="tstep"><span id="tour-pos"></span><button type="button" id="tour-x" aria-label="End the tour">Skip tour</button></div>
+    <h3 id="tour-h"></h3><p id="tour-t"></p>
+    <div class="tbtns"><button type="button" id="tour-back" class="secondary">Back</button><button type="button" id="tour-next">Next</button></div>
   </div>
 </div>
 <footer>Screening aid only. Not medical advice. Demo uses invented patient data.</footer>
@@ -940,14 +967,16 @@ function handle(event, d) {
       tweenNum($("t-ne"), tc["not eligible"] ?? 0); $("progbar").style.width = "100%";
       setTimeout(feedHighlights, NO_MOTION ? 0 : 900);  // let the last live rows land first
       const sp = d.second_pass;
-      $("status").textContent = `${prefilterMsg} Done.`
-        + (sp ? ` Second pass: ${sp.second_pass_runs} unsure rules re-checked, ${sp.disagreed_set_to_unknown} disagreed and were set to missing.` : "");
+      // one plain headline; the finer detail lives in Run details, the feed and the dashboard
+      const c = tc["closest match"] ?? 0, need = tc["needs more information"] ?? 0, ne = tc["not eligible"] ?? 0;
+      $("status").textContent = `${ne} trial${ne === 1 ? " has" : "s have"} a rule that rules the patient out. ${c + need} ${c + need === 1 ? "is" : "are"} still possible. `
+        + (c ? `${c} ${c === 1 ? "is a closest match" : "are closest matches"}.` : "No trial is a closest match yet.");
+      if (sp) $("sp-note").textContent = `Second pass: ${sp.second_pass_runs} unsure rules re-checked, ${sp.disagreed_set_to_unknown} disagreed and were set to missing.`;
       if (d.saved_as) { $("status").textContent += ` Saved for replay as ${d.saved_as}.`; loadSaved(); }
       // only a run recorded on this server is worth downloading; a replay just re-streamed a file we already have
       // in the public demo only the passcode holder can download a run recorded on the server
       $("dlbox").style.display = d.saved_as && !d.replayed_from && !(demoCfg.public_demo && !$("passcode").value) ? "" : "none";
       if (d.saved_as && !d.replayed_from) lastSaved = d.saved_as;
-      if (d.replayed_from) $("status").textContent = `Replayed ${d.replayed_from}. ` + $("status").textContent;
       setTimeout(() => { trials.forEach(t => delete t.flash); schedule(); }, 2500);
       renderGrid(); scheduleDash(); break;
     }
@@ -1504,7 +1533,10 @@ $("replay").onclick = async () => {
   setBusy(true); resetView();
   try { await streamSSE("/replay", { name, speed: +$("speed").value }); }
   catch (e) { showFetchError(e); }
-  setBusy(false); AUTOPLAY.on = false;
+  setBusy(false);
+  const wasAuto = AUTOPLAY.on; AUTOPLAY.on = false;
+  let seen = true; try { seen = !!localStorage.getItem("trialsprint.tour"); } catch (e) { /* private mode */ }
+  if ((wasAuto || TOUR.pending) && !seen && trials.length) setTimeout(() => { if (!TOUR.on) startTour(); }, 1300);
   // Merging questions calls the model, so after a replay it only runs on request.
   $("tqlist").innerHTML = '<button id="loadq" class="secondary" style="width:100%">Find the fewest questions to ask (uses the model)</button>'
     + '<p class="muted small">After a replay this is optional: merging the questions makes one small live model call.</p>';
@@ -1630,6 +1662,73 @@ async function loadConfig() {
   if (!demoCfg.live_available_today) notes.push("Today's live-run budget is used up.");
   $("livenote").textContent = notes.join(" ");
 }
+
+// "More charts": the map and the blocker chart stay one click away so the first view is calm.
+function setMore(open) {
+  $("more").hidden = !open;
+  $("more-btn").setAttribute("aria-expanded", String(open));
+  $("more-btn").querySelector("span").textContent = open ? "▴" : "▾";
+  if (open) {
+    if (typeof LOC !== "undefined" && LOC.map) { LOC.map.invalidateSize(); LOC.fitKey = null; LOC.sig = null; }
+    scheduleDash();
+  }
+}
+$("more-btn").onclick = () => setMore($("more").hidden);
+
+// ---------------------------------------------------------------- guided tour
+// Six stops, one thing on screen at a time. It never blocks the page: the dim
+// layer lets clicks through, so a judge can try each thing as they read it.
+const TOUR = { i: 0, on: false, pending: false, stops: [
+  { sel: "#hero", title: "50 trials, 32 seconds, $0.45",
+    text: "A recorded run is playing on its own. TrialSprint checked 50 recruiting trials against one invented patient, rule by rule. The orange line is what the same tokens would cost on Claude Opus, an estimate; the blue line is this run." },
+  { sel: "#tierbar", title: "Three answers, never a guess",
+    text: "Every trial lands in one tier. 1 is a closest match, 11 need more information, 38 have a rule that rules the patient out. Click any card to see those trials." },
+  { sel: "#feed", title: "Where it refused to guess",
+    text: "These are real rules from the run. When a second, slower AI check disagreed with the first, TrialSprint marked the rule missing instead of picking an answer, and turned it into a question for the patient's doctor." },
+  { sel: "#wi-svg", title: "Your turn: drag the green box",
+    text: "The box is the rule for \u201cclosest match\u201d. Drag its corner up or left to loosen it, and watch trials turn green. The official tiers never change: this is a what-if." },
+  { sel: "#mp-card", title: "The best match is 3,145 miles away",
+    text: "The map shows the nearest recruiting site of each trial, from ClinicalTrials.gov. The only closest match recruits in Newcastle, England. The nearest still-possible trial is in Boston, in the patient's own city. Distance is part of the answer.", before: () => setMore(true) },
+  { sel: "#replaybox", title: "Try it with your own patient",
+    text: "Switch to \u201cTry it live (free)\u201d, edit the invented patient on the left, and screen up to 10 trials live with Fireworks models. No passcode needed.", before: () => showTab("dash") },
+] };
+function tourPlace() {
+  const st = TOUR.stops[TOUR.i], el = st && document.querySelector(st.sel);
+  if (!el) return;
+  const r = el.getBoundingClientRect(), pad = 8;
+  const sp = $("tour-spot"), card = $("tour-card");
+  Object.assign(sp.style, { left: `${r.left - pad}px`, top: `${r.top - pad}px`, width: `${r.width + 2 * pad}px`, height: `${r.height + 2 * pad}px` });
+  const cw = card.offsetWidth, ch = card.offsetHeight, vw = innerWidth, vh = innerHeight;
+  let top = r.bottom + 16; if (top + ch > vh - 12) top = Math.max(12, r.top - ch - 16);
+  let left = Math.min(Math.max(12, r.left + r.width / 2 - cw / 2), vw - cw - 12);
+  Object.assign(card.style, { top: `${top}px`, left: `${left}px` });
+}
+function tourShow() {
+  const st = TOUR.stops[TOUR.i];
+  if (!st) return tourEnd();
+  if (st.before) st.before();
+  $("tour").hidden = false;
+  $("tour-pos").textContent = `Step ${TOUR.i + 1} of ${TOUR.stops.length}`;
+  $("tour-h").textContent = st.title; $("tour-t").textContent = st.text;
+  $("tour-back").style.visibility = TOUR.i ? "visible" : "hidden";
+  $("tour-next").textContent = TOUR.i === TOUR.stops.length - 1 ? "Start exploring" : "Next";
+  const el = document.querySelector(st.sel);
+  if (el) el.scrollIntoView({ block: "center", behavior: NO_MOTION ? "auto" : "smooth" });
+  setTimeout(tourPlace, NO_MOTION ? 0 : 450); tourPlace();
+  $("tour-next").focus({ preventScroll: true });
+}
+function startTour() { TOUR.on = true; TOUR.i = 0; $("tour").hidden = false; tourShow(); }
+function tourEnd() {
+  TOUR.on = false; $("tour").hidden = true;
+  try { localStorage.setItem("trialsprint.tour", "1"); } catch (e) { /* private mode */ }
+}
+$("tour-next").onclick = () => { if (TOUR.i >= TOUR.stops.length - 1) return tourEnd(); TOUR.i++; tourShow(); };
+$("tour-back").onclick = () => { if (TOUR.i > 0) { TOUR.i--; tourShow(); } };
+$("tour-x").onclick = tourEnd;
+$("tour-btn").onclick = () => { if (trials.length) startTour(); else { TOUR.pending = true; $("replay").click(); } };
+addEventListener("keydown", e => { if (e.key === "Escape" && TOUR.on) tourEnd(); });
+addEventListener("scroll", () => { if (TOUR.on) tourPlace(); }, { passive: true });
+addEventListener("resize", () => { if (TOUR.on) tourPlace(); });
 
 // First visit: play Example 1's recorded run at once, so the page shows a real
 // result without a click. Free (no model calls). Skip with ?autoplay=0.
