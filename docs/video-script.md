@@ -25,8 +25,9 @@ matches patients to trials. Clinical trials have long eligibility lists, often
 twenty or thirty rules each, mixing lab values, past treatments and vague
 terms. The coordinator reads them by hand, one trial at a time, so a patient
 gets checked against a handful of trials, not all of them. Screening one
-26-rule trial by hand took me five to ten minutes. I built TrialSprint for
-that coordinator."
+26-rule trial by hand took me five to ten minutes, and it's not just me:
+one published study measured 150 hours of manual eligibility review against
+2 hours with a matching system. I built TrialSprint for that coordinator."
 
 ## 2. What it does, on the front page (0:25-0:55)
 
