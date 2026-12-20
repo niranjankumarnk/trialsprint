@@ -75,6 +75,8 @@ One recorded run: **50 trials, 829 rules, 32 seconds, $0.45**.
 
 TrialSprint: **50 trials, 829 rules, 32 seconds, $0.45 per patient.** At 5-10 minutes per trial, 50 trials by hand is 4 to 8 hours of one person's time. The builder's estimate (not measured) is that an experienced coordinator still needs about 3-5 minutes per trial, which is 2.5 to 4 hours for 50 trials.
 
+**What published studies find:** a retrospective study of 1,053 liver-cancer patients across two trials measured **150 hours of manual eligibility review against 2 hours** with a matching system (Wang et al., BMC Cancer, 2024). Wornow et al. (NEJM AI, 2024) note that matching takes up to 1 hour per patient by hand, and TrialGPT reported 42.6% less screening time in a user study (Jin et al., Nature Communications, 2024). These are different settings and patient counts; the builder's 5-10 minutes is one non-clinician, timed on two trials.
+
 **Assumptions, stated plainly:**
 - The builder is not a clinician (though familiar with some medical terms) and marked rules with unfamiliar terminology as missing rather than guess. That is why agreement on the 26-rule trial is low (TrialSprint marked 17 of those rules as met). A coordinator would likely be faster and agree more often; a clinician should review both sides.
 - TrialSprint's verdicts are not ground truth. Its accuracy is 49/50 on the hand-labelled set in `eval/`.
@@ -135,6 +137,7 @@ How TrialSprint sits next to published research:
 - Gupta et al., *PRISM* (npj Digital Medicine, 2024) and Abdallah et al., *TrialMatchAI* (Nature Communications, 2026): end-to-end matching on real records with fine-tuned or open models, over 90% rule-level accuracy in expert review. [PRISM](https://consensus.app/papers/details/w:afe96333-97a3-45bd-936e-ec4f2daa3d6c/) · [TrialMatchAI](https://consensus.app/papers/details/w:78c9ee0d-cb0c-4fd8-8c4b-e8a092d186de/)
 - Chen et al., *Enhancing Patient-Trial Matching With Large Language Models: A Scoping Review* (JCO Clinical Cancer Informatics, 2025): 24 systems; recurring limits are performance variability, interpretability and synthetic data. [paper](https://consensus.app/papers/details/w:7ce15e7e-e670-492a-826d-323431ce8fbc/)
 - Datta et al., *AutoCriteria* (JAMIA, 2023): LLM extraction of eligibility rules and their context, F1 89.4 across 9 diseases. [paper](https://consensus.app/papers/details/w:39cbb8e6-a4b9-4370-95fe-a4850e95afbf/)
+- Wang et al. (BMC Cancer, 2024): an AI matching system in 1,053 liver-cancer patients; eligibility review took 150 hours by hand vs 2 hours with the system. [paper](https://consensus.app/papers/details/w:27ac8e85-de2c-4dec-bfd1-45e60d4495fe/)
 - Kaskovich et al. (JCO CCI, 2023): rule-based NLP matching, about 4 seconds automated vs several hours by hand, the pre-LLM baseline. [paper](https://consensus.app/papers/details/w:8f9a4f2f-bf4b-4127-a39b-76ccd8c0d69c/)
 
 **Why the problem matters**

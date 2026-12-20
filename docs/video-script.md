@@ -20,11 +20,13 @@ language. Lines in quotes are suggestions; say them your way. Times are targets.
 
 Shown: the front page, scrolled slowly to the three cited facts.
 
-"Clinical trials have long eligibility lists, often twenty or thirty rules
-each, mixing lab values, past treatments and vague terms. A research
-coordinator reads them by hand, one trial at a time, so a patient gets checked
-against a handful of trials, not all of them. Screening one 26-rule trial by
-hand took me five to ten minutes. I built TrialSprint for that coordinator."
+"The user is a clinical trial coordinator or nurse navigator, the person who
+matches patients to trials. Clinical trials have long eligibility lists, often
+twenty or thirty rules each, mixing lab values, past treatments and vague
+terms. The coordinator reads them by hand, one trial at a time, so a patient
+gets checked against a handful of trials, not all of them. Screening one
+26-rule trial by hand took me five to ten minutes. I built TrialSprint for
+that coordinator."
 
 ## 2. What it does, on the front page (0:25-0:55)
 
@@ -42,8 +44,15 @@ if the chart doesn't say, the rule is missing, not a yes or a no."
 
 ## 3. The screener (0:55-1:35)
 
-Click **Open the screener**. On a first visit Example 1 replays by itself; if
-it does not, click **Example 1** and press **Run screening**.
+Click **Open the screener**.
+
+"Before we run it: I built this in one coding session with my coding agent
+connected through Fireworks Nexus, using Nexus Auto, which picked the model
+for each turn from open and closed models. I'll show that side at the end.
+This is the app it built."
+
+On a first visit Example 1 replays by itself; if it does not, click
+**Example 1** and press **Run screening**.
 
 1. While it runs: point at the tier cards counting up and the "Watch it think"
    box.

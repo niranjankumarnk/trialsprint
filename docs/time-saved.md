@@ -43,6 +43,15 @@ TrialSprint's verdicts on the same two trials (for the agreement count):
 NCT07151040: 3 meets, 3 missing, 0 rules out. NCT05877599: 17 meets,
 9 missing, 0 rules out.
 
+## Published numbers (for context, not our measurement)
+
+- Wang et al. (BMC Cancer, 2024): 1,053 liver-cancer patients, two trials; eligibility review took 150 hours by hand vs 2 hours with a matching system.
+- Wornow et al. (NEJM AI, 2024): matching takes up to 1 hour per patient by hand.
+- Jin et al. (Nature Communications, 2024; TrialGPT): 42.6% less screening time in a user study.
+
+These are different settings and patient counts; quote them as context, not as
+our own result.
+
 ## How to report it
 
 "I am not a clinician. Screening one 6-rule trial by hand took me 5 to 10
