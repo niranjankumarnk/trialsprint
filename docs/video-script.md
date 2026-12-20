@@ -27,7 +27,8 @@ terms. The coordinator reads them by hand, one trial at a time, so a patient
 gets checked against a handful of trials, not all of them. Screening one
 26-rule trial by hand took me five to ten minutes, and it's not just me:
 one published study measured 150 hours of manual eligibility review against
-2 hours with a matching system. I built TrialSprint for that coordinator."
+2 hours with a matching system, and another puts matching at up to an hour
+per patient by hand. I built TrialSprint for that coordinator."
 
 ## 2. What it does, on the front page (0:25-0:55)
 
