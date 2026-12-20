@@ -150,18 +150,27 @@
   .kd { display:inline-block; font:600 11.5px/1 var(--sans); padding:4px 8px; border-radius:99px; letter-spacing:.2px; vertical-align:1px; }
   .kd.code { background:var(--miss-soft); color:var(--miss); }
   .kd.model { background:var(--accent-soft); color:var(--accent); }
-  .flow { list-style:none; margin:26px 0 0; padding:0; display:grid; grid-template-columns:repeat(6, minmax(0,1fr)); gap:14px; position:relative; }
-  .flow::before { content:""; position:absolute; left:8px; right:8px; top:var(--ly, 92px); height:2px; background:var(--line); }
-  .flow::after { content:""; position:absolute; left:8px; top:var(--ly, 92px); height:2px; width:calc(100% - 16px); background:var(--ink); transform-origin:left; transform:scaleX(0); transition:transform 1.6s cubic-bezier(.4,0,.2,1); }
-  .flow.on::after { transform:scaleX(1); }
-  .step { position:relative; z-index:1; opacity:.35; transform:translateY(6px); transition:opacity .5s ease, transform .5s ease; }
-  .step.on { opacity:1; transform:none; }
-  .step .fn { display:block; font:600 34px/1 var(--serif); letter-spacing:-.6px; margin:14px 0 10px; font-variant-numeric:lining-nums tabular-nums; white-space:nowrap; }
-  .step .fn::after { content:""; display:block; width:12px; height:12px; border-radius:50%; background:#fff; border:2px solid var(--line2); margin-top:12px; transition:border-color .4s, background .4s; }
-  .step.on .fn::after { border-color:var(--ink); background:var(--ink); }
-  .step h3 { font-size:18.5px; margin:16px 0 6px; letter-spacing:-.2px; line-height:1.25; }
-  .step p { margin:0; font-size:14px; line-height:1.55; color:#34405a; }
-  .step code, .route code { font-size:12.5px; background:#eef0f4; padding:1px 5px; border-radius:4px; }
+  .fc-wrap { margin-top:22px; overflow-x:auto; -webkit-overflow-scrolling:touch; }
+  .fc { display:block; width:100%; min-width:920px; height:auto; font-family:var(--sans); }
+  .fc-n rect { fill:#fff; stroke:var(--line2); stroke-width:1.2; }
+  .fc-n.sink > rect:first-child { fill:var(--miss-soft); stroke:var(--miss); stroke-dasharray:4 3; }
+  .fc-n .tg { fill:var(--miss-soft); stroke:none; } .fc-n.model .tg { fill:var(--accent-soft); }
+  .fc-n .tt { font:600 10.5px/1 var(--sans); fill:var(--miss); text-anchor:middle; } .fc-n.model .tt { fill:var(--accent); }
+  .fc-n .nm { font:600 27px/1 var(--serif); fill:var(--ink); letter-spacing:-.4px; }
+  .fc-n .lb { font:500 13.5px/1 var(--sans); fill:var(--ink); }
+  .fc-n .sb { font:400 12px/1 var(--sans); fill:var(--muted); }
+  .fc-e { fill:none; stroke:var(--ink); stroke-width:1.6; stroke-dasharray:1; stroke-dashoffset:0; }
+  .fc-l { font:500 12px/1 var(--sans); fill:var(--muted); }
+  .fc-p { fill:var(--accent); opacity:0; }
+  .fc.anim .fc-n, .fc.anim .fc-l { opacity:0; transform:translateY(6px); transform-box:fill-box; transition:opacity .45s ease var(--d), transform .45s ease var(--d); }
+  .fc.anim .fc-e { stroke-dashoffset:1; opacity:0; transition:stroke-dashoffset .5s ease var(--d), opacity .01s linear var(--d); }
+  .fc.anim.on .fc-n, .fc.anim.on .fc-l { opacity:1; transform:none; }
+  .fc.anim.on .fc-e { stroke-dashoffset:0; opacity:1; }
+  .fc-key text { font:400 12.5px/1 var(--sans); fill:var(--muted); }
+  .fc.flowing .fc-p.go { opacity:.85; transition:opacity .6s; }
+  .fc-l.end { text-anchor:end; }
+  .fc-n.lit > rect:first-child { stroke:var(--accent); stroke-width:2; }
+  .route code { font-size:12.5px; background:#eef0f4; padding:1px 5px; border-radius:4px; }
   .route { margin-top:44px; padding:24px 26px; border:1px solid var(--line); border-radius:16px; background:#fff; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.1fr); gap:32px; align-items:center; }
   .route h3 { font-size:20px; margin-bottom:6px; }
   .route p { margin:0; font-size:15px; color:#34405a; }
@@ -202,15 +211,13 @@
     .legend { justify-self:start; }
     .facts, .more { grid-template-columns:1fr; }
     .fact + .fact { padding-left:0; border-left:0; border-top:1px solid var(--line); }
-    .flow { grid-template-columns:repeat(3, minmax(0,1fr)); row-gap:34px; }
-    .flow::before, .flow::after { display:none; }
     .route { grid-template-columns:1fr; gap:18px; }
     .bar nav a:not(.btn) { display:none; }
     .hero { padding:40px 0 48px; }
     section.block { padding:64px 0; }
     .results td.how { display:none; }
   }
-  @media (max-width: 560px) { .flow { grid-template-columns:1fr 1fr; } .choices { grid-template-columns:1fr; } .rc-why .two, .reveal .two { grid-template-columns:1fr; } }
+  @media (max-width: 560px) { .choices { grid-template-columns:1fr; } .rc-why .two, .reveal .two { grid-template-columns:1fr; } }
 </style>
 </head>
 <body>
@@ -338,17 +345,115 @@
     <div class="wrap">
       <div class="sechead">
         <h2>How it works</h2>
-        <p>Six stages, from the trial registry to the questions worth asking. Code handles what code can; the model reads only the rules that need reading.</p>
+        <p>From the trial registry to the questions worth asking. Code handles what code can; the model reads only the rules that need reading, and what it cannot settle stays missing.</p>
       </div>
-      <p class="fl-cap">The recorded run for Example 1, stage by stage. <span class="kd code">Code</span> steps use no model; <span class="kd model">Model</span> steps call Fireworks.</p>
-      <ol class="flow" aria-label="How one run flows, with the numbers from the recorded Example 1 run">
-        <li class="step"><span class="kd code">Code</span><b class="fn">50</b><h3>Gather the trials</h3><p>Recruiting trials for the condition, live from ClinicalTrials.gov. An age and sex check drops trials the patient can't join before any model runs.</p></li>
-        <li class="step"><span class="kd model">Model</span><b class="fn">975</b><h3>Split into rules</h3><p>Each trial's eligibility text becomes single rules. Splits are cached, so a repeat run skips this step.</p></li>
-        <li class="step"><span class="kd code">Code</span><b class="fn">829</b><h3>Skip what can't matter</h3><p>Exclusions go first: once a trial rules the patient out, its other 146 rules are skipped. Unit and scale mismatches are caught in code (12 here).</p></li>
-        <li class="step"><span class="kd model">Model</span><b class="fn">154</b><h3>First check</h3><p>Rules go out in batches of up to 10 per call. <code>model="auto"</code> lets Fireworks choose the model for each call.</p></li>
-        <li class="step"><span class="kd model">Model</span><b class="fn">41</b><h3>Second look</h3><p>Unsure answers are checked again with high reasoning. <b>30</b> agreed; <b>11</b> disagreed and stayed missing, never guessed.</p></li>
-        <li class="step"><span class="kd code">Code</span><b class="fn">1 · 11 · 38</b><h3>Tiers and questions</h3><p>Closest match, need more information, not eligible. Missing facts become questions, ranked by how many trials an answer could open.</p></li>
-      </ol>
+      <p class="fl-cap">One recorded run, step by step. <span class="kd code">Code</span> steps use no model; <span class="kd model">Model</span> steps call Fireworks.</p>
+      <div class="fc-wrap"><svg class="fc" viewBox="-4 0 1168 470" role="img" aria-labelledby="fc-t fc-d">
+        <title id="fc-t">How one run flows</title>
+        <desc id="fc-d">Recorded Example 1 run: 50 recruiting trials from ClinicalTrials.gov, all 50 pass the age and sex check, 975 rules split out, 829 left to check after 146 are skipped because the trial is already ruled out, 154 model calls for the first check. 12 rules are caught by the unit or scale guard and 41 unsure rules get a second look: 30 agree, 11 disagree. 566 rules end up as missing information and become questions. Tiers: 1 closest match, 11 need more information, 38 not eligible.</desc>
+        <defs><marker id="fc-ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#14213d"/></marker></defs>
+        <path id="fc-ab" class="fc-e" d="M140 72 H170" pathLength="1" marker-end="url(#fc-ar)" style="--d:0.25s"/>
+        <path id="fc-bc" class="fc-e" d="M310 72 H340" pathLength="1" marker-end="url(#fc-ar)" style="--d:0.7s"/>
+        <path id="fc-cd" class="fc-e" d="M480 72 H510" pathLength="1" marker-end="url(#fc-ar)" style="--d:1.15s"/>
+        <path id="fc-de" class="fc-e" d="M650 72 H680" pathLength="1" marker-end="url(#fc-ar)" style="--d:1.6s"/>
+        <path id="fc-ef" class="fc-e" d="M820 72 H850" pathLength="1" marker-end="url(#fc-ar)" style="--d:2.05s"/>
+        <path id="fc-fg" class="fc-e" d="M990 72 H1020" pathLength="1" marker-end="url(#fc-ar)" style="--d:3.75s"/>
+        <g class="fc-key fc-l" style="--d:4.1s"><circle cx="6" cy="236" r="3.6" fill="#2747a8"/><text x="18" y="240">rules moving through the run</text><rect x="0" y="258" width="12" height="12" rx="3" fill="#f1f5f9" stroke="#475569" stroke-dasharray="3 2"/><text x="18" y="268">what it refused to guess</text><text x="0" y="300">Every number is from the</text><text x="0" y="318">recorded Example 1 run.</text></g>
+        <path id="fc-du" class="fc-e" d="M580 124 V196" pathLength="1" marker-end="url(#fc-ar)" style="--d:2.4s"/>
+        <text class="fc-l" x="588" y="164" style="--d:2.6s">code guard</text>
+        <path id="fc-es" class="fc-e" d="M750 124 V196" pathLength="1" marker-end="url(#fc-ar)" style="--d:2.4s"/>
+        <text class="fc-l" x="758" y="164" style="--d:2.6s">if unsure</text>
+        <path id="fc-sf" class="fc-e" d="M820 226 H920 V124" pathLength="1" marker-end="url(#fc-ar)" style="--d:3.0s"/>
+        <text class="fc-l" x="830" y="218" style="--d:3.2s">30 agree</text>
+        <path id="fc-sm" class="fc-e" d="M820 270 H890 V360" pathLength="1" marker-end="url(#fc-ar)" style="--d:3.0s"/>
+        <text class="fc-l" x="898" y="334" style="--d:3.2s">11 disagree</text>
+        <path id="fc-um" class="fc-e" d="M580 300 V408 H850" pathLength="1" marker-end="url(#fc-ar)" style="--d:3.0s"/>
+        <text class="fc-l" x="590" y="400" style="--d:3.2s">12 mismatches</text>
+        <path id="fc-mg" class="fc-e" d="M1090 360 V124" pathLength="1" marker-end="url(#fc-ar)" style="--d:3.6s"/>
+        <text class="fc-l end" x="1082" y="250" style="--d:3.8000000000000003s">become questions</text>
+        <g class="fc-n" style="--d:0.0s">
+        <rect x="0" y="20" width="140" height="104" rx="12"/>
+        <rect class="tg" x="12" y="32" width="38" height="18" rx="9"/><text class="tt" x="31.0" y="45">Code</text>
+        <text class="nm" x="14" y="80">50</text>
+        <text class="lb" x="14" y="100">recruiting trials</text>
+        <text class="sb" x="14" y="116">ClinicalTrials.gov</text>
+        </g>
+        <g class="fc-n" style="--d:0.45s">
+        <rect x="170" y="20" width="140" height="104" rx="12"/>
+        <rect class="tg" x="182" y="32" width="38" height="18" rx="9"/><text class="tt" x="201.0" y="45">Code</text>
+        <text class="nm" x="184" y="80">50</text>
+        <text class="lb" x="184" y="100">pass age & sex</text>
+        <text class="sb" x="184" y="116">0 dropped</text>
+        </g>
+        <g class="fc-n model" style="--d:0.9s">
+        <rect x="340" y="20" width="140" height="104" rx="12"/>
+        <rect class="tg" x="352" y="32" width="44" height="18" rx="9"/><text class="tt" x="374.0" y="45">Model</text>
+        <text class="nm" x="354" y="80">975</text>
+        <text class="lb" x="354" y="100">rules split out</text>
+        <text class="sb" x="354" y="116">cached after once</text>
+        </g>
+        <g class="fc-n" style="--d:1.35s">
+        <rect x="510" y="20" width="140" height="104" rx="12"/>
+        <rect class="tg" x="522" y="32" width="38" height="18" rx="9"/><text class="tt" x="541.0" y="45">Code</text>
+        <text class="nm" x="524" y="80">829</text>
+        <text class="lb" x="524" y="100">rules to check</text>
+        <text class="sb" x="524" y="116">146 skipped early</text>
+        </g>
+        <g class="fc-n model" style="--d:1.8s">
+        <rect x="680" y="20" width="140" height="104" rx="12"/>
+        <rect class="tg" x="692" y="32" width="44" height="18" rx="9"/><text class="tt" x="714.0" y="45">Model</text>
+        <text class="nm" x="694" y="80">154</text>
+        <text class="lb" x="694" y="100">calls, first check</text>
+        <text class="sb" x="694" y="116">10 rules per call</text>
+        </g>
+        <g class="fc-n" style="--d:2.25s">
+        <rect x="850" y="20" width="140" height="104" rx="12"/>
+        <rect class="tg" x="862" y="32" width="38" height="18" rx="9"/><text class="tt" x="881.0" y="45">Code</text>
+        <text class="nm" x="864" y="80">1 · 11 · 38</text>
+        <text class="lb" x="864" y="100">tiers</text>
+        <text class="sb" x="864" y="116">closest · info · out</text>
+        </g>
+        <g class="fc-n" style="--d:3.9s">
+        <rect x="1020" y="20" width="140" height="104" rx="12"/>
+        <rect class="tg" x="1032" y="32" width="38" height="18" rx="9"/><text class="tt" x="1051.0" y="45">Code</text>
+        <text class="nm" x="1034" y="80">Ask</text>
+        <text class="lb" x="1034" y="100">questions</text>
+        <text class="sb" x="1034" y="116">ranked by impact</text>
+        </g>
+        <g class="fc-n" style="--d:2.7s">
+        <rect x="510" y="196" width="140" height="104" rx="12"/>
+        <rect class="tg" x="522" y="208" width="38" height="18" rx="9"/><text class="tt" x="541.0" y="221">Code</text>
+        <text class="nm" x="524" y="256">12</text>
+        <text class="lb" x="524" y="276">unit or scale</text>
+        <text class="sb" x="524" y="292">mismatch: missing</text>
+        </g>
+        <g class="fc-n model" style="--d:2.7s">
+        <rect x="680" y="196" width="140" height="104" rx="12"/>
+        <rect class="tg" x="692" y="208" width="44" height="18" rx="9"/><text class="tt" x="714.0" y="221">Model</text>
+        <text class="nm" x="694" y="256">41</text>
+        <text class="lb" x="694" y="276">second look</text>
+        <text class="sb" x="694" y="292">high reasoning</text>
+        </g>
+        <g class="fc-n sink" style="--d:3.4s">
+        <rect x="850" y="360" width="310" height="96" rx="12"/>
+        <text class="nm" x="864" y="404">566</text>
+        <text class="lb" x="864" y="424">rules missing information</text>
+        <text class="sb" x="864" y="440">record silent, a mismatch, or the checks disagree</text>
+        </g>
+        <circle class="fc-p" r="3.6"><animateMotion dur="2.6s" begin="indefinite" repeatCount="indefinite" data-off="0" calcMode="paced"><mpath href="#fc-ab"/></animateMotion></circle>
+        <circle class="fc-p" r="3.6"><animateMotion dur="2.6s" begin="indefinite" repeatCount="indefinite" data-off="0.3" calcMode="paced"><mpath href="#fc-bc"/></animateMotion></circle>
+        <circle class="fc-p" r="3.6"><animateMotion dur="2.6s" begin="indefinite" repeatCount="indefinite" data-off="0.6" calcMode="paced"><mpath href="#fc-cd"/></animateMotion></circle>
+        <circle class="fc-p" r="3.6"><animateMotion dur="2.6s" begin="indefinite" repeatCount="indefinite" data-off="0.9" calcMode="paced"><mpath href="#fc-de"/></animateMotion></circle>
+        <circle class="fc-p" r="3.6"><animateMotion dur="2.6s" begin="indefinite" repeatCount="indefinite" data-off="1.2" calcMode="paced"><mpath href="#fc-ef"/></animateMotion></circle>
+        <circle class="fc-p" r="3.6"><animateMotion dur="2.6s" begin="indefinite" repeatCount="indefinite" data-off="1.0" calcMode="paced"><mpath href="#fc-es"/></animateMotion></circle>
+        <circle class="fc-p" r="3.6"><animateMotion dur="2.6s" begin="indefinite" repeatCount="indefinite" data-off="1.6" calcMode="paced"><mpath href="#fc-sf"/></animateMotion></circle>
+        <circle class="fc-p" r="3.6"><animateMotion dur="2.6s" begin="indefinite" repeatCount="indefinite" data-off="1.9" calcMode="paced"><mpath href="#fc-sm"/></animateMotion></circle>
+        <circle class="fc-p" r="3.6"><animateMotion dur="2.6s" begin="indefinite" repeatCount="indefinite" data-off="0.8" calcMode="paced"><mpath href="#fc-du"/></animateMotion></circle>
+        <circle class="fc-p" r="3.6"><animateMotion dur="2.6s" begin="indefinite" repeatCount="indefinite" data-off="1.4" calcMode="paced"><mpath href="#fc-um"/></animateMotion></circle>
+        <circle class="fc-p" r="3.6"><animateMotion dur="2.6s" begin="indefinite" repeatCount="indefinite" data-off="2.2" calcMode="paced"><mpath href="#fc-mg"/></animateMotion></circle>
+        <circle class="fc-p" r="3.6"><animateMotion dur="2.6s" begin="indefinite" repeatCount="indefinite" data-off="2.6" calcMode="paced"><mpath href="#fc-fg"/></animateMotion></circle>
+        <circle class="fc-p" r="3.6"><animateMotion dur="2.6s" begin="indefinite" repeatCount="indefinite" data-off="2.3" calcMode="paced"><mpath href="#fc-de"/></animateMotion></circle>
+        </svg></div>
       <div class="route">
         <div>
           <h3>Where the 154 calls went</h3>
@@ -515,24 +620,22 @@ showQ();
 const io = "IntersectionObserver" in window && !NO_MOTION
   ? new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("on"); io.unobserve(e.target); } }), { threshold: .6 })
   : null;
-// the flow line draws left to right and each stage lights as the line reaches it
+// the flowchart draws stage by stage, then rules keep flowing through it
 (function () {
-  const flow = document.querySelector(".flow"), steps = [...document.querySelectorAll(".flow .step")];
-  if (!flow) return;
-  // put the line through the centre of the stage dots, whatever the fonts measure
-  const place = () => {
-    const n = flow.querySelector(".fn"); if (!n) return;
-    const y = n.getBoundingClientRect().bottom - flow.getBoundingClientRect().top - 14;
-    flow.style.setProperty("--ly", `${Math.round(y)}px`);
-  };
-  place(); addEventListener("resize", place); document.fonts && document.fonts.ready.then(place);
-  if (!io) { flow.classList.add("on"); steps.forEach(s => s.classList.add("on")); return; }
-  steps.forEach((s, k) => s.style.transitionDelay = `${k * 260}ms`);
+  const fc = document.querySelector(".fc");
+  if (!fc) return;
+  if (!io) return;                       // reduced motion or no observer: static chart
+  fc.classList.add("anim");
   const ob = new IntersectionObserver(es => es.forEach(e => {
     if (!e.isIntersecting) return;
-    flow.classList.add("on"); steps.forEach(s => s.classList.add("on")); ob.disconnect();
-  }), { threshold: .35 });
-  ob.observe(flow);
+    ob.disconnect();
+    fc.classList.add("on");
+    setTimeout(() => {
+      fc.classList.add("flowing");
+      fc.querySelectorAll("animateMotion").forEach(a => setTimeout(() => { a.beginElement(); a.parentNode.classList.add("go"); }, +a.dataset.off * 1000));
+    }, 4300);
+  }), { threshold: .3 });
+  ob.observe(fc);
 })();
 
 // ---- results: numbers count up once when the table comes into view
