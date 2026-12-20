@@ -174,8 +174,6 @@ The app itself calls the Fireworks inference API directly (`llm.py`), also with 
 - Third-party software and data: FastAPI, httpx, uvicorn, ClinicalTrials.gov API v2 (trial data and sites), Three.js (MIT), Leaflet (BSD-2-Clause), Esri light-gray basemap tiles, and one synthetic patient record from the Synthea sample data (Synthea is Apache-2.0; trimmed copy in `data/synthea_nsclc_patient.json` with names and identifiers removed). The rest was written during the buildathon.
 - The evaluation labels come from `eval/patient.txt`; results are in `eval/` and `BUILDLOG.md`. Numbers marked "estimate" are estimates.
 
-For the submission: [video script](docs/video-script.md) · [measure the time saved](docs/time-saved.md).
-
 ## Setup
 
 Requires Python 3.10+ (developed on 3.12).
