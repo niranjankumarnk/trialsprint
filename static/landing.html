@@ -156,8 +156,8 @@
   .fc-n.sink > rect:first-child { fill:var(--miss-soft); stroke:var(--miss); stroke-dasharray:4 3; }
   .fc-n .tg { fill:var(--miss-soft); stroke:none; } .fc-n.model .tg { fill:var(--accent-soft); }
   .fc-n .tt { font:600 10.5px/1 var(--sans); fill:var(--miss); text-anchor:middle; } .fc-n.model .tt { fill:var(--accent); }
-  .fc-n .nm { font:600 21px/1 var(--serif); fill:var(--ink); letter-spacing:-.2px; }
-  .fc-n .lb { font:500 13px/1 var(--sans); fill:var(--ink); }
+  .fc-n .nm { font:600 27px/1 var(--serif); fill:var(--ink); letter-spacing:-.4px; }
+  .fc-n .lb { font:500 13.5px/1 var(--sans); fill:var(--ink); }
   .fc-n .sb { font:400 12px/1 var(--sans); fill:var(--muted); }
   .fc-e { fill:none; stroke:var(--ink); stroke-width:1.6; stroke-dasharray:1; stroke-dashoffset:0; }
   .fc-l { font:500 12px/1 var(--sans); fill:var(--muted); }
@@ -347,10 +347,10 @@
         <h2>How it works</h2>
         <p>From the trial registry to the questions worth asking. Code handles what code can; the model reads only the rules that need reading, and what it cannot settle stays missing.</p>
       </div>
-      <p class="fl-cap">What happens to every rule of every trial. <span class="kd code">Code</span> steps use no model; <span class="kd model">Model</span> steps call Fireworks.</p>
+      <p class="fl-cap">One recorded run, step by step. <span class="kd code">Code</span> steps use no model; <span class="kd model">Model</span> steps call Fireworks.</p>
       <div class="fc-wrap"><svg class="fc" viewBox="-4 0 1168 470" role="img" aria-labelledby="fc-t fc-d">
         <title id="fc-t">How one run flows</title>
-        <desc id="fc-d">Every recruiting trial is fetched from ClinicalTrials.gov and checked against the patient age and sex in code. Each trial is split into single rules; exclusions go first, so once a trial rules the patient out its other rules are skipped. A unit or scale mismatch is caught in code and marked missing. The first check returns meets, rules out or missing; unsure answers get a second look. If the two checks agree the verdict stands; if they disagree the rule stays missing. Trials are sorted into closest match, need more information and not eligible, and missing information becomes questions ranked by how many trials an answer could open.</desc>
+        <desc id="fc-d">Recorded Example 1 run: 50 recruiting trials from ClinicalTrials.gov, all 50 pass the age and sex check, 975 rules split out, 829 left to check after 146 are skipped because the trial is already ruled out, 154 model calls for the first check. 12 rules are caught by the unit or scale guard and 41 unsure rules get a second look: 30 agree, 11 disagree. 566 rules end up as missing information and become questions. Tiers: 1 closest match, 11 need more information, 38 not eligible.</desc>
         <defs><marker id="fc-ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#14213d"/></marker></defs>
         <path id="fc-ab" class="fc-e" d="M140 72 H170" pathLength="1" marker-end="url(#fc-ar)" style="--d:0.25s"/>
         <path id="fc-bc" class="fc-e" d="M310 72 H340" pathLength="1" marker-end="url(#fc-ar)" style="--d:0.7s"/>
@@ -358,86 +358,86 @@
         <path id="fc-de" class="fc-e" d="M650 72 H680" pathLength="1" marker-end="url(#fc-ar)" style="--d:1.6s"/>
         <path id="fc-ef" class="fc-e" d="M820 72 H850" pathLength="1" marker-end="url(#fc-ar)" style="--d:2.05s"/>
         <path id="fc-fg" class="fc-e" d="M990 72 H1020" pathLength="1" marker-end="url(#fc-ar)" style="--d:3.75s"/>
-        <g class="fc-key fc-l" style="--d:4.1s"><circle cx="6" cy="236" r="3.6" fill="#2747a8"/><text x="18" y="240">rules moving through the run</text><rect x="0" y="258" width="12" height="12" rx="3" fill="#f1f5f9" stroke="#475569" stroke-dasharray="3 2"/><text x="18" y="268">what it refused to guess</text></g>
+        <g class="fc-key fc-l" style="--d:4.1s"><circle cx="6" cy="236" r="3.6" fill="#2747a8"/><text x="18" y="240">rules moving through the run</text><rect x="0" y="258" width="12" height="12" rx="3" fill="#f1f5f9" stroke="#475569" stroke-dasharray="3 2"/><text x="18" y="268">what it refused to guess</text><text x="0" y="300">Every number is from the</text><text x="0" y="318">recorded Example 1 run.</text></g>
         <path id="fc-du" class="fc-e" d="M580 124 V196" pathLength="1" marker-end="url(#fc-ar)" style="--d:2.4s"/>
         <text class="fc-l" x="588" y="164" style="--d:2.6s">code guard</text>
         <path id="fc-es" class="fc-e" d="M750 124 V196" pathLength="1" marker-end="url(#fc-ar)" style="--d:2.4s"/>
         <text class="fc-l" x="758" y="164" style="--d:2.6s">if unsure</text>
         <path id="fc-sf" class="fc-e" d="M820 226 H920 V124" pathLength="1" marker-end="url(#fc-ar)" style="--d:3.0s"/>
-        <text class="fc-l" x="830" y="218" style="--d:3.2s">they agree</text>
+        <text class="fc-l" x="830" y="218" style="--d:3.2s">30 agree</text>
         <path id="fc-sm" class="fc-e" d="M820 270 H890 V360" pathLength="1" marker-end="url(#fc-ar)" style="--d:3.0s"/>
-        <text class="fc-l" x="898" y="334" style="--d:3.2s">they disagree</text>
+        <text class="fc-l" x="898" y="334" style="--d:3.2s">11 disagree</text>
         <path id="fc-um" class="fc-e" d="M580 300 V408 H850" pathLength="1" marker-end="url(#fc-ar)" style="--d:3.0s"/>
-        <text class="fc-l" x="590" y="400" style="--d:3.2s">mismatch</text>
+        <text class="fc-l" x="590" y="400" style="--d:3.2s">12 mismatches</text>
         <path id="fc-mg" class="fc-e" d="M1090 360 V124" pathLength="1" marker-end="url(#fc-ar)" style="--d:3.6s"/>
         <text class="fc-l end" x="1082" y="250" style="--d:3.8000000000000003s">become questions</text>
         <g class="fc-n" style="--d:0.0s">
         <rect x="0" y="20" width="140" height="104" rx="12"/>
         <rect class="tg" x="12" y="32" width="38" height="18" rx="9"/><text class="tt" x="31.0" y="45">Code</text>
-        <text class="nm" x="14" y="80">Find trials</text>
-        <text class="lb" x="14" y="100">all recruiting</text>
+        <text class="nm" x="14" y="80">50</text>
+        <text class="lb" x="14" y="100">recruiting trials</text>
         <text class="sb" x="14" y="116">ClinicalTrials.gov</text>
         </g>
         <g class="fc-n" style="--d:0.45s">
         <rect x="170" y="20" width="140" height="104" rx="12"/>
         <rect class="tg" x="182" y="32" width="38" height="18" rx="9"/><text class="tt" x="201.0" y="45">Code</text>
-        <text class="nm" x="184" y="80">Age &amp; sex</text>
-        <text class="lb" x="184" y="100">can they join?</text>
-        <text class="sb" x="184" y="116">no model needed</text>
+        <text class="nm" x="184" y="80">50</text>
+        <text class="lb" x="184" y="100">pass age & sex</text>
+        <text class="sb" x="184" y="116">0 dropped</text>
         </g>
         <g class="fc-n model" style="--d:0.9s">
         <rect x="340" y="20" width="140" height="104" rx="12"/>
         <rect class="tg" x="352" y="32" width="44" height="18" rx="9"/><text class="tt" x="374.0" y="45">Model</text>
-        <text class="nm" x="354" y="80">Split rules</text>
-        <text class="lb" x="354" y="100">one rule each</text>
+        <text class="nm" x="354" y="80">975</text>
+        <text class="lb" x="354" y="100">rules split out</text>
         <text class="sb" x="354" y="116">cached after once</text>
         </g>
         <g class="fc-n" style="--d:1.35s">
         <rect x="510" y="20" width="140" height="104" rx="12"/>
         <rect class="tg" x="522" y="32" width="38" height="18" rx="9"/><text class="tt" x="541.0" y="45">Code</text>
-        <text class="nm" x="524" y="80">Skip early</text>
-        <text class="lb" x="524" y="100">exclusions first</text>
-        <text class="sb" x="524" y="116">ruled out? stop</text>
+        <text class="nm" x="524" y="80">829</text>
+        <text class="lb" x="524" y="100">rules to check</text>
+        <text class="sb" x="524" y="116">146 skipped early</text>
         </g>
         <g class="fc-n model" style="--d:1.8s">
         <rect x="680" y="20" width="140" height="104" rx="12"/>
         <rect class="tg" x="692" y="32" width="44" height="18" rx="9"/><text class="tt" x="714.0" y="45">Model</text>
-        <text class="nm" x="694" y="80">First check</text>
-        <text class="lb" x="694" y="100">three verdicts</text>
+        <text class="nm" x="694" y="80">154</text>
+        <text class="lb" x="694" y="100">calls, first check</text>
         <text class="sb" x="694" y="116">10 rules per call</text>
         </g>
         <g class="fc-n" style="--d:2.25s">
         <rect x="850" y="20" width="140" height="104" rx="12"/>
         <rect class="tg" x="862" y="32" width="38" height="18" rx="9"/><text class="tt" x="881.0" y="45">Code</text>
-        <text class="nm" x="864" y="80">Sort trials</text>
-        <text class="lb" x="864" y="100">three tiers</text>
+        <text class="nm" x="864" y="80">1 · 11 · 38</text>
+        <text class="lb" x="864" y="100">tiers</text>
         <text class="sb" x="864" y="116">closest · info · out</text>
         </g>
         <g class="fc-n" style="--d:3.9s">
         <rect x="1020" y="20" width="140" height="104" rx="12"/>
         <rect class="tg" x="1032" y="32" width="38" height="18" rx="9"/><text class="tt" x="1051.0" y="45">Code</text>
-        <text class="nm" x="1034" y="80">Questions</text>
-        <text class="lb" x="1034" y="100">ranked by impact</text>
-        <text class="sb" x="1034" y="116">best one first</text>
+        <text class="nm" x="1034" y="80">Ask</text>
+        <text class="lb" x="1034" y="100">questions</text>
+        <text class="sb" x="1034" y="116">ranked by impact</text>
         </g>
         <g class="fc-n" style="--d:2.7s">
         <rect x="510" y="196" width="140" height="104" rx="12"/>
         <rect class="tg" x="522" y="208" width="38" height="18" rx="9"/><text class="tt" x="541.0" y="221">Code</text>
-        <text class="nm" x="524" y="256">Unit check</text>
-        <text class="lb" x="524" y="276">scale differs?</text>
-        <text class="sb" x="524" y="292">no conversion</text>
+        <text class="nm" x="524" y="256">12</text>
+        <text class="lb" x="524" y="276">unit or scale</text>
+        <text class="sb" x="524" y="292">mismatch: missing</text>
         </g>
         <g class="fc-n model" style="--d:2.7s">
         <rect x="680" y="196" width="140" height="104" rx="12"/>
         <rect class="tg" x="692" y="208" width="44" height="18" rx="9"/><text class="tt" x="714.0" y="221">Model</text>
-        <text class="nm" x="694" y="256">Second look</text>
-        <text class="lb" x="694" y="276">unsure answers</text>
+        <text class="nm" x="694" y="256">41</text>
+        <text class="lb" x="694" y="276">second look</text>
         <text class="sb" x="694" y="292">high reasoning</text>
         </g>
         <g class="fc-n sink" style="--d:3.4s">
         <rect x="850" y="360" width="310" height="96" rx="12"/>
-        <text class="nm" x="864" y="404">Missing information</text>
-        <text class="lb" x="864" y="424">never guessed</text>
+        <text class="nm" x="864" y="404">566</text>
+        <text class="lb" x="864" y="424">rules missing information</text>
         <text class="sb" x="864" y="440">record silent, a mismatch, or the checks disagree</text>
         </g>
         <circle class="fc-p" r="3.6"><animateMotion dur="2.6s" begin="indefinite" repeatCount="indefinite" data-off="0" calcMode="paced"><mpath href="#fc-ab"/></animateMotion></circle>
@@ -456,8 +456,8 @@
         </svg></div>
       <div class="route">
         <div>
-          <h3>Where the calls went, in one recorded run</h3>
-          <p>With <code>model="auto"</code>, Fireworks picks the model per call, so routine rule checks land on fast open models. That run checked 50 trials in 154 calls and cost <b>$0.45</b> in <b>32 seconds</b>.</p>
+          <h3>Where the 154 calls went</h3>
+          <p>With <code>model="auto"</code>, Fireworks picks the model per call, so routine rule checks land on fast open models. This run cost <b>$0.45</b> in <b>32 seconds</b>.</p>
         </div>
         <div>
           <div class="rbar" role="img" aria-label="DeepSeek V4.1 Flash 133 calls, GLM 5.3 15 calls, GLM 5.3 Flash 6 calls">

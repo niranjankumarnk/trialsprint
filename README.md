@@ -96,24 +96,30 @@ TrialSprint: **50 trials, 829 rules, 32 seconds, $0.45 per patient.** At 5-10 mi
 
 ## How it works (technical)
 
+The general workflow, for any patient and any condition. Code steps use no model; model steps call Fireworks with `model="auto"`.
+
 ```mermaid
 flowchart LR
-  P[Patient summary] --> F[Fetch recruiting trials<br/>ClinicalTrials.gov]
-  F --> A[Age/sex pre-filter<br/>no model]
-  A --> S[Criteria splitter<br/>model, cached]
-  S --> R[Code guards<br/>scales, ULN units, wording]
-  R --> M1[Screener, first pass<br/>batches of 10]
-  M1 -->|low confidence| M2[Second pass<br/>high reasoning]
-  M2 -->|disagree| U[Missing + question]
-  M1 --> T[Tiers: closest / need info / not eligible]
-  M2 --> T
-  T --> Q[Fewest questions<br/>ranked by trials they could unlock]
+  P[Patient summary<br/>text or FHIR record] --> F[Find trials<br/>ClinicalTrials.gov<br/><i>code</i>]
+  F --> A[Age and sex check<br/>drop trials they can't join<br/><i>code</i>]
+  A --> S[Split into rules<br/>one rule each, cached<br/><i>model</i>]
+  S --> X[Exclusions first<br/>ruled out? skip the rest<br/><i>code</i>]
+  X --> G{Unit or scale<br/>differs?<br/><i>code</i>}
+  G -->|yes| U
+  G -->|no| M1[First check<br/>10 rules per call<br/><i>model</i>]
+  M1 -->|meets / rules out| T[Sort trials<br/>closest / need info / not eligible<br/><i>code</i>]
+  M1 -->|not in the record| U[(Missing information<br/>never guessed)]
+  M1 -->|unsure| M2[Second look<br/>high reasoning<br/><i>model</i>]
+  M2 -->|they agree| T
+  M2 -->|they disagree| U
+  U --> T
+  T --> Q[Questions<br/>ranked by trials an answer could open<br/><i>code</i>]
   Q --> AP
 
   subgraph AP[Autopilot interview]
     QA[Questioner<br/>rule] --> CA[Chart agent<br/>model, must quote]
-    CA --> G[Grounding check<br/>code: quote in chart?]
-    G --> SC[Screener re-checks<br/>only touched criteria]
+    CA --> GC[Grounding check<br/>code: quote in chart?]
+    GC --> SC[Screener re-checks<br/>only touched criteria]
     SC --> QA
   end
 ```
