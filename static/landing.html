@@ -146,14 +146,32 @@
   .score { font:500 22px/1.4 var(--serif); }
 
   /* how it works */
-  .steps { margin-top:48px; display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:22px; counter-reset:step; }
-  .step { position:relative; padding-top:22px; border-top:2px solid var(--line); transition:border-color .5s ease; }
-  .step.on { border-top-color:var(--ink); }
-  .step .n { font:600 15px/1 var(--serif); color:var(--muted); transition:color .5s; }
-  .step.on .n { color:var(--ink); }
-  .step h3 { font-size:21px; margin:10px 0 8px; letter-spacing:-.2px; }
-  .step p { margin:0; font-size:15px; color:#34405a; }
-  .step code { font-size:13px; background:#eef0f4; padding:1px 5px; border-radius:4px; }
+  .fl-cap { margin:36px 0 0; font-size:14.5px; color:var(--muted); }
+  .kd { display:inline-block; font:600 11.5px/1 var(--sans); padding:4px 8px; border-radius:99px; letter-spacing:.2px; vertical-align:1px; }
+  .kd.code { background:var(--miss-soft); color:var(--miss); }
+  .kd.model { background:var(--accent-soft); color:var(--accent); }
+  .flow { list-style:none; margin:26px 0 0; padding:0; display:grid; grid-template-columns:repeat(6, minmax(0,1fr)); gap:14px; position:relative; }
+  .flow::before { content:""; position:absolute; left:8px; right:8px; top:var(--ly, 92px); height:2px; background:var(--line); }
+  .flow::after { content:""; position:absolute; left:8px; top:var(--ly, 92px); height:2px; width:calc(100% - 16px); background:var(--ink); transform-origin:left; transform:scaleX(0); transition:transform 1.6s cubic-bezier(.4,0,.2,1); }
+  .flow.on::after { transform:scaleX(1); }
+  .step { position:relative; z-index:1; opacity:.35; transform:translateY(6px); transition:opacity .5s ease, transform .5s ease; }
+  .step.on { opacity:1; transform:none; }
+  .step .fn { display:block; font:600 34px/1 var(--serif); letter-spacing:-.6px; margin:14px 0 10px; font-variant-numeric:lining-nums tabular-nums; white-space:nowrap; }
+  .step .fn::after { content:""; display:block; width:12px; height:12px; border-radius:50%; background:#fff; border:2px solid var(--line2); margin-top:12px; transition:border-color .4s, background .4s; }
+  .step.on .fn::after { border-color:var(--ink); background:var(--ink); }
+  .step h3 { font-size:18.5px; margin:16px 0 6px; letter-spacing:-.2px; line-height:1.25; }
+  .step p { margin:0; font-size:14px; line-height:1.55; color:#34405a; }
+  .step code, .route code { font-size:12.5px; background:#eef0f4; padding:1px 5px; border-radius:4px; }
+  .route { margin-top:44px; padding:24px 26px; border:1px solid var(--line); border-radius:16px; background:#fff; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.1fr); gap:32px; align-items:center; }
+  .route h3 { font-size:20px; margin-bottom:6px; }
+  .route p { margin:0; font-size:15px; color:#34405a; }
+  .rbar { display:flex; gap:2px; height:14px; border-radius:4px; overflow:hidden; }
+  .rbar span { display:block; height:100%; }
+  .r1 { background:var(--ink); } .r2 { background:var(--accent); } .r3 { background:#8ea3d9; }
+  .rkey { list-style:none; margin:12px 0 0; padding:0; display:flex; flex-wrap:wrap; gap:6px 20px; font-size:14px; color:#34405a; }
+  .rkey i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:7px; vertical-align:0; }
+  .rkey b { font-variant-numeric:tabular-nums; margin-left:4px; }
+  .fl-note { margin:18px 0 0; font-size:14.5px; color:var(--muted); max-width:58em; }
 
   /* results table */
   table.results { width:100%; margin-top:44px; border-collapse:collapse; font-size:15.5px; }
@@ -184,13 +202,15 @@
     .legend { justify-self:start; }
     .facts, .more { grid-template-columns:1fr; }
     .fact + .fact { padding-left:0; border-left:0; border-top:1px solid var(--line); }
-    .steps { grid-template-columns:1fr 1fr; }
+    .flow { grid-template-columns:repeat(3, minmax(0,1fr)); row-gap:34px; }
+    .flow::before, .flow::after { display:none; }
+    .route { grid-template-columns:1fr; gap:18px; }
     .bar nav a:not(.btn) { display:none; }
     .hero { padding:40px 0 48px; }
     section.block { padding:64px 0; }
     .results td.how { display:none; }
   }
-  @media (max-width: 560px) { .steps { grid-template-columns:1fr; } .choices { grid-template-columns:1fr; } .rc-why .two, .reveal .two { grid-template-columns:1fr; } }
+  @media (max-width: 560px) { .flow { grid-template-columns:1fr 1fr; } .choices { grid-template-columns:1fr; } .rc-why .two, .reveal .two { grid-template-columns:1fr; } }
 </style>
 </head>
 <body>
@@ -318,14 +338,34 @@
     <div class="wrap">
       <div class="sechead">
         <h2>How it works</h2>
-        <p>Four steps, from the trial registry to the questions worth asking. Code handles what code can; the model reads only the rules that need reading.</p>
+        <p>Six stages, from the trial registry to the questions worth asking. Code handles what code can; the model reads only the rules that need reading.</p>
       </div>
-      <div class="steps">
-        <div class="step"><span class="n">1</span><h3>Gather the trials</h3><p>Fetches every recruiting trial for the condition from ClinicalTrials.gov and drops the ones the patient's age or sex already rules out, before any model runs.</p></div>
-        <div class="step"><span class="n">2</span><h3>Check every rule</h3><p>Splits each trial's eligibility text into single rules and checks each against the patient with Fireworks models, routed by <code>model="auto"</code>.</p></div>
-        <div class="step"><span class="n">3</span><h3>Refuse to guess</h3><p>An unsure answer gets a second, slower check. If the two checks disagree, the rule stays missing, and the page shows both checks side by side.</p></div>
-        <div class="step"><span class="n">4</span><h3>Ask what matters</h3><p>Missing facts become questions, ranked by how many trials an answer could open. An agent may answer from the chart, but only by quoting it.</p></div>
+      <p class="fl-cap">The recorded run for Example 1, stage by stage. <span class="kd code">Code</span> steps use no model; <span class="kd model">Model</span> steps call Fireworks.</p>
+      <ol class="flow" aria-label="How one run flows, with the numbers from the recorded Example 1 run">
+        <li class="step"><span class="kd code">Code</span><b class="fn">50</b><h3>Gather the trials</h3><p>Recruiting trials for the condition, live from ClinicalTrials.gov. An age and sex check drops trials the patient can't join before any model runs.</p></li>
+        <li class="step"><span class="kd model">Model</span><b class="fn">975</b><h3>Split into rules</h3><p>Each trial's eligibility text becomes single rules. Splits are cached, so a repeat run skips this step.</p></li>
+        <li class="step"><span class="kd code">Code</span><b class="fn">829</b><h3>Skip what can't matter</h3><p>Exclusions go first: once a trial rules the patient out, its other 146 rules are skipped. Unit and scale mismatches are caught in code (12 here).</p></li>
+        <li class="step"><span class="kd model">Model</span><b class="fn">154</b><h3>First check</h3><p>Rules go out in batches of up to 10 per call. <code>model="auto"</code> lets Fireworks choose the model for each call.</p></li>
+        <li class="step"><span class="kd model">Model</span><b class="fn">41</b><h3>Second look</h3><p>Unsure answers are checked again with high reasoning. <b>30</b> agreed; <b>11</b> disagreed and stayed missing, never guessed.</p></li>
+        <li class="step"><span class="kd code">Code</span><b class="fn">1 · 11 · 38</b><h3>Tiers and questions</h3><p>Closest match, need more information, not eligible. Missing facts become questions, ranked by how many trials an answer could open.</p></li>
+      </ol>
+      <div class="route">
+        <div>
+          <h3>Where the 154 calls went</h3>
+          <p>With <code>model="auto"</code>, Fireworks picks the model per call, so routine rule checks land on fast open models. This run cost <b>$0.45</b> in <b>32 seconds</b>.</p>
+        </div>
+        <div>
+          <div class="rbar" role="img" aria-label="DeepSeek V4.1 Flash 133 calls, GLM 5.3 15 calls, GLM 5.3 Flash 6 calls">
+            <span style="flex:133" class="r1"></span><span style="flex:15" class="r2"></span><span style="flex:6" class="r3"></span>
+          </div>
+          <ul class="rkey">
+            <li><i class="r1"></i>DeepSeek V4.1 Flash <b>133</b></li>
+            <li><i class="r2"></i>GLM 5.3 <b>15</b></li>
+            <li><i class="r3"></i>GLM 5.3 Flash <b>6</b></li>
+          </ul>
+        </div>
       </div>
+      <p class="fl-note">Building it worked the same way at a larger scale: the coding agent ran through Fireworks Nexus with <b>Nexus Auto</b>, which picks one model for each turn of the conversation, sending routine turns to open models (DeepSeek, GLM, Kimi) and harder ones to closed models.</p>
     </div>
   </section>
 
@@ -475,7 +515,25 @@ showQ();
 const io = "IntersectionObserver" in window && !NO_MOTION
   ? new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("on"); io.unobserve(e.target); } }), { threshold: .6 })
   : null;
-document.querySelectorAll(".step").forEach((s, k) => io ? (s.style.transitionDelay = `${k * 120}ms`, io.observe(s)) : s.classList.add("on"));
+// the flow line draws left to right and each stage lights as the line reaches it
+(function () {
+  const flow = document.querySelector(".flow"), steps = [...document.querySelectorAll(".flow .step")];
+  if (!flow) return;
+  // put the line through the centre of the stage dots, whatever the fonts measure
+  const place = () => {
+    const n = flow.querySelector(".fn"); if (!n) return;
+    const y = n.getBoundingClientRect().bottom - flow.getBoundingClientRect().top - 14;
+    flow.style.setProperty("--ly", `${Math.round(y)}px`);
+  };
+  place(); addEventListener("resize", place); document.fonts && document.fonts.ready.then(place);
+  if (!io) { flow.classList.add("on"); steps.forEach(s => s.classList.add("on")); return; }
+  steps.forEach((s, k) => s.style.transitionDelay = `${k * 260}ms`);
+  const ob = new IntersectionObserver(es => es.forEach(e => {
+    if (!e.isIntersecting) return;
+    flow.classList.add("on"); steps.forEach(s => s.classList.add("on")); ob.disconnect();
+  }), { threshold: .35 });
+  ob.observe(flow);
+})();
 
 // ---- results: numbers count up once when the table comes into view
 (function () {
