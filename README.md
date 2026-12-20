@@ -123,7 +123,7 @@ Quickstart:
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 cp .env.example .env                       # add FIREWORKS_API_KEY=...
-.venv/bin/uvicorn main:app --port 8000     # open http://localhost:8000
+.venv/bin/uvicorn main:app --port 8000     # front page: http://localhost:8000, screener: /app
 .venv/bin/python -m pytest -q tests        # 88 tests (offline, plus a few live calls)
 ```
 
@@ -149,7 +149,11 @@ What TrialSprint adds to this line of work: a rule stays missing when two checks
 
 ## Built with Fireworks Nexus
 
-TrialSprint was built in one coding session with a coding agent connected to Fireworks Nexus, using **Nexus Auto** (open and closed models): Nexus picked the model for each turn while the app was designed, written, tested and debugged. Usage and savings are shown in the Nexus Analytics and Savings dashboards (screenshots: `docs/nexus-analytics.png`, `docs/nexus-savings.png`).
+TrialSprint was built in one coding session with a coding agent connected to Fireworks Nexus, using **Nexus Auto** (open and closed models): Nexus picked the model for each turn while the app was designed, written, tested and debugged. Usage and savings are shown in the Nexus Analytics and Savings dashboards:
+
+![Nexus Analytics, usage by model, Dec 15-20: 730.31M tokens](docs/nexus-analytics.png)
+
+![Nexus Savings, last 7 days: $16 spend vs $383 estimated on Claude Opus 5.5, $366 saved](docs/nexus-savings.png)
 
 The app itself calls the Fireworks inference API directly (`llm.py`), also with `model="auto"`, so each run routes its calls across the models Fireworks picks (DeepSeek, Kimi and GLM families appear in the stats bar). Model settings:
 
@@ -191,8 +195,10 @@ cp .env.example .env             # then put your Fireworks key in .env
 .venv/bin/uvicorn main:app --port 8000
 ```
 
-Open http://localhost:8000, pick one of the three invented example patients
-(or edit the text), and press **Run screening**. The default run screens the
+Open http://localhost:8000/app (the front page at http://localhost:8000
+explains the project). Pick one of the four example patients: three are
+invented, and Example 4 is a synthetic FHIR record from Synthea. You can also
+edit the text, then press **Run screening**. The default run screens the
 patient against 50 recruiting "non-small cell lung cancer" trials (about 35-60
 seconds and $0.50, depending on API latency; the first run for a new trial
 count also fetches the registry). The trial count box goes up to 500; 300
@@ -490,7 +496,8 @@ trials (20 inclusion, 20 exclusion) and 10 the patient clearly fails, with
 are not in the file. A cohort criterion the patient is clearly outside is
 labelled `pass` (the app reports "not applicable" as pass). Labels are
 `pass`, `fail` or `unknown` (or `p` / `f` / `u`) for the patient in
-`eval/patient.txt`. Latest batched result: 49/50. Run:
+`eval/patient.txt`. Latest batched result: 49/50. The script makes live model
+calls, so it needs a Fireworks API key in `.env` and some API credit. Run:
 
 ```bash
 .venv/bin/python scripts/eval.py
